@@ -1,0 +1,154 @@
+MP PRODUÇÃO V6 — INSTALAÇÃO NO RAILWAY
+=====================================
+
+Este pacote mantém as funções V6 e acrescenta inicialização em servidor
+Python 3.12 com Docker e restauração inicial de um backup local.
+O ZIP contém código, não contém os dados da sua empresa.
+
+IMPORTANTE: você precisará de um plano Railway que permita uso adequado
+ao volume/uso do seu negócio. O consumo de CPU, RAM, disco e tráfego pode
+gerar cobranças. Confira os valores e limites antes de contratar.
+Não exponha dados reais sem HTTPS. Não apague nem pare definitivamente
+seu sistema local até confirmar a migração.
+
+ETAPA A — ATUALIZAR O GITHUB
+1. Extraia este ZIP em uma NOVA pasta, separada da pasta PRODUÇÃO MP atual.
+2. Abra seu repositório producaomp no GitHub.
+3. Em Add file > Upload files, arraste o CONTEÚDO da nova pasta para
+   a raiz do repositório (onde está app.py), incluindo a pasta static/.
+   Faça Commit changes na branch principal.
+   O Dockerfile (sem extensão) e start_railway.py precisam estar na raiz.
+   Não é preciso enviar os testes, .bat, README ou este guia para executar;
+   eles estão incluídos para facilitar manutenção.
+4. Confirme que o GitHub mostra Dockerfile, app.py, start_railway.py,
+   railway_restore.py, db.py, backup.py, requirements.txt,
+   pdf_quote.py, excel_attachment.py, setup_admin.py e static/.
+   Se houver arquivos ocultos, confira também .gitignore e .dockerignore.
+   Não envie data/, .venv/, backups/, .env, senhas ou arquivos de clientes.
+   Se houver vercel.json antigo, não interfere no Docker do Railway.
+
+ETAPA B — CRIAR O SERVIÇO
+1. Acesse https://railway.com/ e entre usando GitHub.
+2. Abra New Project > Deploy from GitHub repo. Selecione producaomp.
+   Autorize acesso ao repositório se solicitado (somente o necessário).
+3. Railway detectará o Dockerfile. Normalmente não é preciso informar
+   Build Command nem Start Command personalizados; o Dockerfile usa
+   'python start_railway.py'. Se for necessário preencher manualmente,
+   este é o comando de início.
+4. No canvas do projeto, clique com o botão direito, Add Volume (ou Volume).
+   Selecione o serviço do MP Produção. Em Mount Path informe /data.
+   Mantenha um único serviço/instância e uma única réplica.
+   A primeira implantação pode falhar até adicionar o volume; isso é
+   intencional para impedir a criação de banco em disco temporário.
+   Confirme a implantação das alterações de configuração.
+5. Em Settings > Healthcheck Path, se disponível, informe /health.
+6. Aguarde a implantação. Em Settings > Networking > Public Networking,
+   clique Generate Domain. Abra o endereço HTTPS fornecido pelo Railway.
+   Deve aparecer "Servidor online. Configuração inicial em andamento".
+   Isso confirma que o servidor está aguardando a importação e ainda não
+   criou nenhum banco vazio. NÃO adicione MP_INICIAR_VAZIO se pretende migrar.
+
+ETAPA C — IMPORTAR OS PEDIDOS EXISTENTES EM SEGURANÇA
+1. No seu computador Windows, abra a pasta PRODUÇÃO MP ORIGINAL no VS Code.
+   Combine com a equipe uma parada no uso do sistema. Pressione Ctrl+C no
+   terminal do servidor, para nenhum pedido mudar durante a migração.
+2. Execute no terminal PowerShell:
+   .\.venv\Scripts\python.exe backup.py --destino backups
+   Aguarde e confira se o ZIP novo aparece na pasta backups.
+   Guarde uma cópia em local seguro. NÃO envie o backup ao GitHub.
+3. Instale o Railway CLI conforme https://docs.railway.com/cli .
+   Se Node.js/npm não estiver instalado, instale Node.js LTS em
+   https://nodejs.org/pt/download e reabra o terminal.
+   No PowerShell:
+   npm.cmd install -g @railway/cli
+   railway --version
+   Se o PowerShell bloquear um script railway.ps1, tente railway.cmd
+   no lugar de railway nos comandos (não altere a política de segurança).
+4. Execute:
+   railway login
+   railway link
+   Entre pela página oficial que abrir e selecione o workspace, projeto,
+   ambiente production e serviço do MP Produção. Não compartilhe códigos
+   ou tokens com ninguém.
+5. Envie SOMENTE o ZIP de backup diretamente ao volume privado:
+   $backup = Get-ChildItem .\backups\MP_backup_*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+   $backup.FullName
+   railway volume files upload "$($backup.FullName)" /MP_migracao.zip
+   Se for solicitado, escolha o volume montado em /data daquele serviço.
+   Confirme visualmente o nome do backup selecionado antes de executar o upload.
+6. Após concluir o upload, execute:
+   railway volume files list /
+   railway restart
+   A importação é feita no início da aplicação. Também é possível reiniciar
+   pela aba Deployments do painel Railway (Restart).
+7. Acesse o domínio HTTPS gerado. Entre com sua conta administrativa local
+   e confira seus pedidos, números, orçamentos, pagamentos, imagens,
+   planilhas, usuários e PDFs. Os colaboradores devem entrar novamente.
+   Reinicie uma segunda vez e confirme que os registros continuam presentes.
+   Só então use a versão online como base principal. Não continue lançando
+   pedidos no banco local em paralelo porque não há sincronização.
+
+O QUE A IMPORTAÇÃO FAZ
+- Lê o ZIP privado MP_migracao.zip na raiz do volume /data.
+- Verifica o banco e todos os arquivos referenciados, além de caminhos
+  inválidos, espaço em disco e administrador ativo.
+- Cria de forma integral /data/mp_producao; rejeita backups inválidos
+  sem substituir registros existentes. Sessões antigas são invalidadas.
+- A senha do administrador e os demais dados são mantidos.
+- Não reimporta ao reiniciar se já houver banco.
+- O banco e os uploads não saem do volume /data/mp_producao.
+- Depois de validar e manter cópias do backup fora do Railway, o ZIP
+  MP_migracao.zip pode ser removido do volume para economizar disco.
+- NÃO apague, desconecte ou use "Wipe Volume" no volume de produção.
+
+OPCIONAL — SISTEMA NOVO SEM NENHUM DADO ANTIGO
+Somente para começar do zero, sem backup a importar: depois de adicionar
+o volume, configure a variável MP_INICIAR_VAZIO=1 e implante.
+Abra um shell privado:
+   railway ssh
+No shell do servidor:
+   python setup_admin.py
+Crie senha longa; não inclua credenciais no repositório. Saia com exit.
+Remova MP_INICIAR_VAZIO após configurar o admin. Se houver banco já criado,
+a restauração inicial é recusada; NÃO tente apagá-lo para forçar importação.
+
+ETAPA D — CONFIGURAR O SUBDOMÍNIO DA EMPRESA
+Somente depois que o sistema funcionar pelo domínio Railway:
+1. No serviço Railway, Settings > Networking > Public Networking >
+   + Custom Domain, digite producao.estampariamp.com.br.
+2. Railway mostrará os registros CNAME e TXT de verificação.
+3. Entre em https://manage.wix.com/account/domains
+   (DNS do seu domínio é gerenciado pelo Wix).
+4. Em estampariamp.com.br, selecione Ações do domínio >
+   Gerenciar registros DNS. Adicione EXATAMENTE os registros CNAME e TXT
+   apresentados pelo Railway. Não invente valores. Não altere o domínio
+   principal, www, registros MX de e-mail ou servidores NS.
+5. Aguarde a verificação e o SSL provisionado pelo Railway. Teste
+   https://producao.estampariamp.com.br (o sistema só usa cookies seguros).
+6. Mantenha o endereço do Railway até confirmar o subdomínio. A publicação
+   na Vercel pode ser desativada quando o novo acesso estiver validado.
+
+ETAPA E — BACKUPS E MANUTENÇÃO
+- Ative backups periódicos do volume no Railway (Backups). Confira preço
+  e retenção do seu plano.
+- Também gere backups independentes (ZIP consistente do SQLite + anexos)
+  pelo shell privado ou CLI, usando o programa backup.py:
+   railway ssh -- python backup.py --destino /data/backups
+  O log informa o nome. Baixe pelo comando (substituindo o nome pelo real):
+   railway volume files download /backups/MP_backup_XXXXXXXX.zip .\
+  Proteja as cópias offline. Não considere apenas cópias no mesmo volume.
+- Monitore a capacidade de armazenamento e o consumo do plano.
+- Para atualizar o código, envie os arquivos alterados ao GitHub e deixe
+  o Railway implantar. Não altere o volume ou MP_DATA_DIR.
+- Ainda é necessária homologação real com os colaboradores e teste de
+  restauração de backup. O pacote não é uma auditoria de segurança.
+
+DOCUMENTAÇÃO OFICIAL
+https://docs.railway.com/builds/dockerfiles
+https://docs.railway.com/volumes
+https://docs.railway.com/cli
+https://docs.railway.com/cli/volume
+https://docs.railway.com/cli/restart
+https://docs.railway.com/networking/domains/working-with-domains
+https://docs.railway.com/volumes/backups
+https://railway.com/pricing
