@@ -1,0 +1,34 @@
+MP PRODUÇÃO – ATUALIZAÇÃO V6
+============================
+Contém todas as melhorias das versões V2, V3, V4 e V5.
+
+1. Feche o servidor pressionando Ctrl+C no terminal do VS Code.
+2. Faça o backup:
+   .\.venv\Scripts\python.exe backup.py --destino backups
+3. Extraia este ZIP diretamente na pasta atual PRODUÇÃO MP, onde está app.py.
+   Confirme a substituição dos arquivos e da pasta static (mescle as pastas).
+   NÃO exclua data/ nem .venv/; não recrie o administrador.
+4. Garanta as dependências, especialmente se ainda estiver antes da V5:
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+5. Inicie:
+   .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
+6. Entre em http://127.0.0.1:8000 e pressione Ctrl+F5.
+
+O QUE MUDOU
+- Histórico de Atividades removido do menu e dos detalhes de orçamento/pedido.
+  A auditoria técnica continua preservada no SQLite.
+- Em + Novo Orçamento, + Novo Pedido ou Editar, procure o painel Planilhas Excel
+  logo abaixo de Dados do cliente, antes de Itens.
+- Clique em + Anexar planilha Excel e selecione um ou mais arquivos .xlsx.
+  Limite de 20 MB por arquivo, até 30 arquivos por registro.
+- Remova arquivos selecionados que não deseja salvar. Após Salvar, os arquivos
+  ficam vinculados ao orçamento/pedido. Visualize ou baixe nos detalhes.
+- A edição mantém as planilhas existentes; elas também podem ser visualizadas
+  pelo formulário de edição. Remoção de anexos já salvos continua nos detalhes
+  (administrador). Orçamento pago não permite editar dados comerciais;
+  permite anexar arquivos nos detalhes.
+- Planilhas do orçamento acompanham automaticamente o pedido de produção.
+- O PDF comercial não inclui as planilhas internas.
+
+VALIDAÇÃO: 11 testes automatizados passaram. JavaScript validado sintaticamente;
+a interface visual deve ser conferida no navegador após instalar.

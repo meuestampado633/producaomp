@@ -1,0 +1,1241 @@
+# PROJETO: SISTEMA DE GESTÃO DE PRODUÇÃO TÊXTIL — ESTAMPARIA MP
+1. OBJETIVO DO PROJETO
+Atue como um engenheiro de software sênior, arquiteto de sistemas, especialista em banco de dados e designer UX/UI.
+
+Desenvolva uma aplicação web completa, funcional, responsiva e pronta para utilização em ambiente de produção, denominada MP Produção — Gestão de Produção Têxtil, para a empresa Estamparia MP.
+
+A empresa trabalha com produção de camisetas personalizadas, uniformes, sublimação, DTF, impressão têxtil, corte, estamparia e costura.
+
+O sistema será utilizado inicialmente por uma equipe de 10 colaboradores, que acessarão simultaneamente a plataforma por computadores, tablets e celulares para cadastrar pedidos, consultar informações técnicas e acompanhar as etapas de produção em tempo real.
+
+O principal objetivo é centralizar todas as ordens de produção, reduzir erros operacionais, controlar prazos de entrega e permitir que qualquer colaborador identifique rapidamente em qual etapa cada pedido se encontra.
+
+Toda a aplicação deve estar em português do Brasil.
+
+**IMPORTANTE:** Não desenvolva apenas um protótipo visual. Desenvolva uma aplicação real, com frontend, backend, banco de dados persistente, autenticação, armazenamento de imagens, regras de negócio e sincronização entre usuários.
+2. REQUISITOS INEGOCIÁVEIS
+Não utilizar Kanban.
+Não utilizar cartões organizados em colunas de produção.
+A interface principal deve ser obrigatoriamente uma lista vertical de pedidos.
+Os pedidos devem aparecer um abaixo do outro.
+Cada pedido deve possuir um número único gerado automaticamente.
+O status do pedido deve ser calculado automaticamente pelo checklist de produção.
+As etapas de produção serão concluídas manualmente pelos colaboradores.
+Todas as alterações devem ser salvas no banco de dados.
+Todos os colaboradores devem visualizar as informações atualizadas.
+O sistema deve funcionar perfeitamente em computadores e celulares.
+Nenhuma informação operacional deve depender exclusivamente do localStorage do navegador.
+Todos os botões, formulários, filtros e funcionalidades devem funcionar de verdade.
+Priorizar simplicidade, velocidade e facilidade de utilização no ambiente industrial.
+3. ARQUITETURA E TECNOLOGIAS
+Utilize uma arquitetura moderna, segura e escalável, compatível com o ambiente de desenvolvimento e hospedagem da plataforma Emergent.
+
+Preferencialmente, utilize:
+
+Frontend em React com TypeScript.
+Tailwind CSS para estilização.
+Componentes modernos, acessíveis e responsivos.
+Backend com API segura, utilizando FastAPI, Node.js ou tecnologia equivalente suportada pelo ambiente.
+Banco de dados persistente, preferencialmente relacional, ou MongoDB quando for a opção mais adequada à infraestrutura disponível.
+Autenticação individual por usuário e senha.
+Armazenamento persistente de imagens e mockups.
+Sincronização em tempo real por WebSocket, Server-Sent Events ou mecanismo equivalente.
+Atualização automática periódica como contingência caso a conexão em tempo real seja interrompida.
+Adote as tecnologias efetivamente suportadas pelo Emergent, sem introduzir dependências externas desnecessárias.
+
+O sistema deve utilizar:
+
+Idioma: português do Brasil (pt-BR).
+Fuso horário de exibição: America/Sao_Paulo.
+Formato de data: DD/MM/AAAA.
+Formato de horário: HH:mm.
+Armazenamento de timestamps no backend em UTC, com conversão para o horário brasileiro na interface.
+Organize o código em componentes reutilizáveis, serviços, modelos de dados, rotas e funções de validação.
+
+4. BANCO DE DADOS
+Crie uma estrutura de banco de dados consistente, com relacionamentos ou referências equivalentes, índices, validações e proteção contra registros duplicados.
+
+4.1. Entidade: Usuários
+Nome sugerido: users
+
+Campos:
+id: identificador único.
+name: nome completo do colaborador.
+email: e-mail único utilizado para login.
+password_hash: senha armazenada exclusivamente como hash seguro.
+role: administrador ou colaborador.
+active: indica se o usuário está ativo.
+created_at: data e hora de criação.
+updated_at: última atualização.
+last_login_at: último acesso.
+Não armazenar senhas em texto puro.
+
+4.2. Entidade: Pedidos
+Nome sugerido: orders
+
+Campos:
+id: identificador interno único.
+order_number: número sequencial único do pedido.
+customer_name: nome do cliente.
+customer_phone: telefone ou WhatsApp, opcional.
+customer_company: empresa do cliente, opcional.
+product_model: nome do produto ou modelo.
+fabric_type: tipo de tecido.
+printing_type: tipo de impressão ou estampa.
+finishing_details: informações de acabamento.
+technical_notes: observações técnicas.
+delivery_date: prazo de entrega.
+mockup_url: referência da imagem principal.
+total_quantity: total de peças calculado automaticamente.
+current_status: status derivado do checklist.
+created_by: identificador do colaborador responsável pelo cadastro.
+created_at: data e hora de criação.
+updated_at: data e hora da última alteração.
+completed_at: data e hora de conclusão integral do pedido.
+archived: indica se o pedido foi arquivado.
+version: versão do registro para controle de alterações simultâneas.
+O status não poderá ser livremente alterado por um campo de seleção no formulário. Ele deverá ser controlado exclusivamente pelas etapas do checklist.
+
+4.3. Numeração automática dos pedidos
+Todo pedido deverá receber automaticamente um número sequencial, seguindo o padrão:
+
+#0001
+#0002
+#0003
+#0004
+#0005
+Ao ultrapassar quatro dígitos, continuar a sequência normalmente:
+
+#9999
+#10000
+Regras obrigatórias:
+
+A geração deve acontecer no backend.
+Utilizar sequência atômica ou contador transacional.
+Impedir números duplicados, mesmo quando dois colaboradores cadastrarem pedidos simultaneamente.
+Não reutilizar números de pedidos excluídos ou arquivados.
+Não reiniciar a numeração diariamente, mensalmente ou anualmente.
+Não utilizar apenas a contagem de registros existentes para determinar o próximo número.
+Criar restrição de unicidade no banco de dados.
+4.4. Entidade: Grade de tamanhos
+Nome sugerido: order_sizes
+
+Campos:
+id: identificador único.
+order_id: referência ao pedido.
+size: tamanho da peça.
+quantity: quantidade correspondente.
+display_order: ordem de apresentação.
+Disponibilizar inicialmente os tamanhos:
+
+Infantil:
+2, 4, 6, 8, 10, 12, 14 e 16.
+Adulto:
+PP, P, M, G, GG, EXG, G1, G2, G3 e G4.
+Permitir adicionar tamanhos personalizados, inclusive tamanho único.
+
+Regras:
+Aceitar somente números inteiros iguais ou superiores a zero.
+Não permitir quantidades negativas.
+Não permitir tamanhos duplicados dentro da mesma grade.
+Exigir pelo menos uma peça para cadastrar um pedido.
+Calcular automaticamente a quantidade total.
+Recalcular o total sempre que alguma quantidade for alterada.
+Validar e calcular o total também no backend.
+4.5. Entidade: Etapas de produção
+Nome sugerido: production_steps
+
+Campos:
+id: identificador único.
+order_id: referência ao pedido.
+step_name: nome da etapa.
+step_number: posição da etapa, de 1 a 8.
+is_completed: verdadeiro ou falso.
+completed_by: identificador do colaborador que concluiu a etapa.
+completed_at: data e hora da conclusão.
+updated_at: última atualização.
+Todo novo pedido deverá receber automaticamente exatamente oito etapas, sempre nesta ordem:
+
+Atendimento
+Desenvolvimento
+Impressão
+Estampa
+Corte
+Costura
+Separação
+Entrega
+Todas as etapas deverão começar desmarcadas.
+
+Criar uma restrição para impedir etapas duplicadas dentro de um mesmo pedido.
+
+A criação do pedido, da grade de tamanhos e das oito etapas deve ocorrer de maneira consistente, preferencialmente em uma única transação.
+
+4.6. Entidade: Histórico e auditoria
+Nome sugerido: activity_logs
+
+Campos:
+id: identificador único.
+order_id: referência ao pedido.
+user_id: colaborador responsável pela ação.
+action_type: tipo de ação realizada.
+step_name: etapa afetada, quando aplicável.
+previous_value: valor anterior.
+new_value: novo valor.
+description: descrição legível da alteração.
+created_at: data e hora da ação.
+Registrar automaticamente:
+
+Criação de pedidos.
+Alteração de informações técnicas.
+Alteração de prazo de entrega.
+Alteração de quantidades.
+Upload ou substituição de mockup.
+Conclusão de etapas.
+Reabertura de etapas.
+Conclusão integral de pedidos.
+Arquivamento e restauração de pedidos.
+O histórico deve ser permanente e não poderá ser apagado ou editado pelos colaboradores através da interface.
+
+5. TELAS E INTERFACE DO USUÁRIO
+5.1. Identidade visual
+Desenvolva uma interface profissional, moderna, minimalista e adequada a um sistema de gestão industrial.
+
+Nome exibido:
+
+**MP PRODUÇÃO**
+Subtítulo:
+
+**Estamparia MP — Gestão de Produção**
+
+Utilizar:
+Fundo predominantemente branco ou cinza muito claro.
+Menu lateral em azul-marinho ou cinza-escuro.
+Botões principais em azul.
+Verde para etapas concluídas.
+Vermelho para atrasos e alertas críticos.
+Laranja para prazos próximos.
+Tipografia moderna e legível, como Inter.
+Ícones simples e intuitivos.
+Bordas discretas.
+Espaçamento adequado.
+Áreas de toque confortáveis em celulares.
+Evitar animações exageradas, excesso de informações, sombras pesadas e elementos puramente decorativos.
+
+5.2. Tela de login
+Criar uma tela de login simples e profissional contendo:
+
+Logotipo ou identificação da Estamparia MP.
+Campo de e-mail.
+Campo de senha.
+Opção de mostrar ou ocultar senha.
+Botão Entrar.
+Mensagens de erro claras em português.
+Indicador de carregamento durante a autenticação.
+Após o login, direcionar automaticamente o usuário para a lista de pedidos.
+
+Não disponibilizar cadastro público de colaboradores. Novos usuários deverão ser cadastrados pelo administrador.
+
+5.3. Menu principal
+Criar um menu lateral recolhível no computador e adaptado para celulares, contendo:
+
+Pedidos de Produção.
+Novo Pedido.
+Pedidos Concluídos.
+Histórico de Atividades.
+Colaboradores — somente administradores.
+Configurações — somente administradores.
+Sair.
+Exibir o nome do colaborador conectado.
+
+5.4. Tela inicial — Lista de pedidos
+Esta é a tela mais importante de todo o sistema.
+
+O título deverá ser:
+
+**Pedidos de Produção**
+No topo da página, disponibilizar:
+
+Botão destacado “+ Novo Pedido”.
+Barra de busca.
+Filtro por status.
+Filtro por prazo.
+Opções de ordenação.
+Botão para limpar filtros.
+Acima da lista, exibir indicadores compactos:
+
+Total de pedidos ativos.
+Pedidos em produção.
+Pedidos urgentes.
+Pedidos atrasados.
+Pedidos concluídos.
+Os indicadores devem ser calculados com dados reais do banco de dados.
+
+Ao clicar em um indicador, aplicar o filtro correspondente à lista.
+
+5.5. Estrutura da lista vertical
+Cada pedido deverá ocupar uma única linha horizontal no computador, com os pedidos organizados verticalmente, um abaixo do outro.
+
+Colunas obrigatórias:
+
+Pedido	Cliente	Produto/Modelo	Peças	Prazo de entrega	Status atual	Progresso
+#0001	Academia Exemplo	Camiseta Dryfit	100	05/12/2026	Impressão	2/8
+#0002	Igreja Exemplo	Camiseta Personalizada	50	08/12/2026	Costura	5/8
+#0003	Empresa Exemplo	Uniforme Polo	80	10/12/2026	Atendimento	0/8
+Os dados acima são apenas exemplos de layout. Não inserir pedidos fictícios na base de produção.
+
+Cada linha deverá apresentar:
+
+Número do pedido em negrito.
+Nome do cliente.
+Produto ou modelo.
+Total de peças.
+Data de entrega.
+Badge colorida com o status atual.
+Progresso numérico ou pequena barra de progresso.
+Ícone discreto indicando que a linha pode ser aberta.
+Toda a linha deve ser clicável.
+
+Ao clicar, abrir a tela de detalhes do pedido correspondente.
+
+**Não transformar essa lista em Kanban em nenhuma circunstância.**
+5.6. Responsividade da lista
+Em computadores, utilizar uma tabela ou lista horizontal alinhada.
+
+Em celulares, reorganizar cada linha em um bloco compacto de informações, mantendo rigorosamente a estrutura de lista vertical.
+
+Exemplo:
+
+**#0042 — Academia Exemplo**
+Camiseta Dryfit | 100 peças
+
+Entrega: 05/12/2026
+
+Status: Impressão | Progresso: 2/8
+Não exigir que o colaborador deslize horizontalmente para conseguir visualizar as informações principais.
+
+5.7. Busca e filtros
+A barra de busca deverá permitir localizar pedidos por:
+
+Número do pedido.
+Nome do cliente.
+Nome do produto.
+A busca por número deve aceitar tanto 42 quanto 0042 ou #0042.
+
+A busca por cliente não deve diferenciar letras maiúsculas, minúsculas ou acentos.
+
+Filtros por status:
+
+Todos os ativos.
+Atendimento.
+Desenvolvimento.
+Impressão.
+Estampa.
+Corte.
+Costura.
+Separação.
+Entrega.
+Concluído/Entregue.
+Filtros por prazo:
+
+Todos.
+Atrasados.
+Entrega hoje.
+Urgentes.
+Próximos 7 dias.
+Período personalizado.
+Ordenações disponíveis:
+
+Prazo de entrega mais próximo.
+Pedidos mais recentes.
+Pedidos mais antigos.
+Número do pedido.
+Nome do cliente.
+Por padrão, apresentar os pedidos ativos organizados pelo prazo de entrega mais próximo, com os atrasados primeiro.
+
+Implementar paginação ou carregamento progressivo para preservar o desempenho conforme o número de pedidos aumentar.
+
+5.8. Controle visual de prazos
+Aplicar automaticamente as seguintes regras:
+
+Atrasado: prazo anterior à data atual e pedido não concluído. Cor vermelha.
+Entrega hoje: prazo igual à data atual e pedido não concluído. Cor vermelha ou laranja forte.
+Urgente: prazo dentro dos próximos dois dias corridos. Cor laranja.
+Prazo normal: prazo superior a dois dias. Cor neutra.
+Entregue: pedido integralmente concluído. Cor verde.
+Exibir mensagens claras, como:
+
+Atrasado há 2 dias.
+Entrega hoje.
+Entrega amanhã.
+Faltam 2 dias.
+Entregue.
+A classificação de urgência deve ser recalculada automaticamente de acordo com a data atual.
+
+Não depender de alteração manual do pedido para atualizar os indicadores de prazo.
+
+Pedidos concluídos não devem aparecer como atrasados na lista de produção ativa.
+
+5.9. Cores dos status de produção
+Utilizar badges com texto legível e cores consistentes:
+
+Status	Cor sugerida
+Atendimento	Cinza
+Desenvolvimento	Roxo
+Impressão	Azul
+Estampa	Laranja
+Corte	Amarelo
+Costura	Azul-petróleo
+Separação	Turquesa
+Entrega	Verde-oliva
+Concluído/Entregue	Verde
+As cores do status de produção devem ser independentes das cores de urgência do prazo.
+
+Sempre apresentar o nome do status por escrito, sem depender exclusivamente da cor.
+
+6. TELA DE DETALHES DO PEDIDO
+Ao clicar em qualquer pedido da lista, abrir preferencialmente uma página completa, com rota própria, permitindo acesso direto ao pedido mediante autenticação.
+
+Exemplo:
+/pedidos/0042
+
+Incluir um botão “Voltar para pedidos”, preservando os filtros e a posição anterior da lista quando possível.
+
+6.1. Cabeçalho do pedido
+Exibir:
+Número do pedido em destaque.
+Nome do cliente.
+Produto ou modelo.
+Status atual.
+Total de peças.
+Prazo de entrega.
+Indicador de urgência.
+Barra de progresso das oito etapas.
+Botão Editar Pedido.
+Exemplo:
+
+**PEDIDO #0042**
+
+Cliente: Academia Exemplo
+
+Produto: Camiseta Dryfit Personalizada
+
+Quantidade: 100 peças
+Status atual: Impressão
+
+Progresso: 2 de 8 etapas concluídas — 25%.
+6.2. Organização da tela
+Em computadores, dividir a tela em duas áreas:
+
+Área principal: mockup, grade de tamanhos e informações técnicas.
+Área lateral: checklist de produção.
+Em celulares, organizar verticalmente:
+
+Cabeçalho e resumo.
+Imagem ou mockup.
+Checklist de produção.
+Grade de tamanhos.
+Observações técnicas.
+Histórico de atividades.
+Todas as informações devem permanecer facilmente acessíveis.
+
+6.3. Imagem ou mockup do produto
+Criar uma seção com o título:
+
+**Arte / Mockup do Produto**
+
+Funcionalidades:
+Upload de imagem durante o cadastro.
+Upload posterior.
+Substituição da imagem.
+Visualização ampla.
+Ampliação em tela cheia.
+Preservação da proporção original.
+Possibilidade de anexar imagens complementares de frente, costas e mangas.
+Definição de uma imagem principal.
+Visualização em miniaturas das imagens complementares.
+Aceitar os formatos:
+
+JPG.
+JPEG.
+PNG.
+WEBP.
+Permitir upload de imagens de até 20 MB por arquivo, respeitando os limites da infraestrutura.
+
+Armazenar os arquivos em serviço persistente, evitando armazenar imagens grandes diretamente como Base64 nos registros de pedidos.
+
+Gerar miniaturas para melhorar a velocidade de carregamento, preservando o arquivo original.
+
+Não distorcer, cortar ou reduzir permanentemente a qualidade do mockup original.
+
+Caso o pedido não tenha imagem, mostrar a mensagem:
+
+“Nenhuma imagem cadastrada para este pedido.”
+
+6.4. Grade de tamanhos e quantidades
+Exibir a grade em formato de tabela:
+
+Tamanho	Quantidade
+PP	5
+P	10
+M	20
+G	30
+GG	25
+EXG	10
+TOTAL	100
+Destacar o total em negrito.
+
+Permitir edição das quantidades através do formulário de edição do pedido.
+
+Na versão mobile, garantir que todos os tamanhos sejam facilmente visualizados.
+
+6.5. Informações técnicas
+Criar uma seção denominada:
+
+**Especificações de Produção**
+
+Exibir:
+Produto ou modelo.
+Tipo de tecido.
+Cor do tecido, quando informada nas observações.
+Tipo de estampa.
+Detalhes de acabamento.
+Observações técnicas.
+Prazo de entrega.
+Exemplos de informações técnicas:
+
+Tecido Dryfit.
+Sublimação total.
+Estampa DTF.
+Frente A3 e costas A4.
+Gola redonda.
+Gola polo.
+Gola padre.
+Punho preto.
+Nomes e números personalizados.
+Acabamento com costura reforçada.
+Preservar quebras de linha nas observações.
+
+As informações técnicas devem ser facilmente editáveis e as alterações registradas no histórico.
+
+7. CHECKLIST INTERATIVO DE PRODUÇÃO
+Esta é a principal regra de negócio da aplicação.
+
+Criar um checklist vertical com exatamente oito etapas obrigatórias, sempre na seguinte ordem:
+
+Atendimento
+Desenvolvimento
+Impressão
+Estampa
+Corte
+Costura
+Separação
+Entrega
+Não renomear, adicionar, remover ou reorganizar essas etapas.
+
+7.1. Interface do checklist
+Cada etapa deverá apresentar:
+
+Checkbox grande, com área de toque confortável.
+Número da etapa.
+Nome da etapa.
+Indicador visual de conclusão.
+Nome do colaborador que concluiu a etapa.
+Data e hora da conclusão.
+Exemplo de apresentação:
+
+ 1. Atendimento — Concluído por Maria em 02/12/2026 às 08:15.
+ 2. Desenvolvimento — Concluído por João em 02/12/2026 às 10:30.
+ 3. Impressão — Etapa atual.
+ 4. Estampa.
+ 5. Corte.
+ 6. Costura.
+ 7. Separação.
+ 8. Entrega.
+As etapas concluídas devem apresentar identificação visual verde.
+
+A primeira etapa pendente deve receber um destaque visual discreto com a identificação “Etapa atual”.
+
+As demais etapas pendentes devem apresentar aparência neutra.
+
+7.2. Regra de atualização automática de status
+O status atual do pedido deverá ser sempre a primeira etapa não concluída, considerando a ordem de 1 a 8.
+
+Exemplos obrigatórios:
+
+Etapas concluídas	Status atual
+Nenhuma	Atendimento
+Atendimento	Desenvolvimento
+Atendimento e Desenvolvimento	Impressão
+Primeiras 3 etapas	Estampa
+Primeiras 4 etapas	Corte
+Primeiras 5 etapas	Costura
+Primeiras 6 etapas	Separação
+Primeiras 7 etapas	Entrega
+Todas as 8 etapas	Concluído/Entregue
+O sistema deverá calcular o status utilizando uma lógica equivalente a:
+
+typescript
+const productionSteps = [
+  "Atendimento",
+  "Desenvolvimento",
+  "Impressão",
+  "Estampa",
+  "Corte",
+  "Costura",
+  "Separação",
+  "Entrega"
+];
+
+function calculateCurrentStatus(steps) {
+  const orderedSteps = [...steps].sort(
+    (a, b) => a.step_number - b.step_number
+  );
+
+  const pendingStep = orderedSteps.find(
+    step => !step.is_completed
+  );
+
+  return pendingStep
+    ? pendingStep.step_name
+    : "Concluído/Entregue";
+}
+Essa regra deve ser implementada obrigatoriamente no backend.
+
+O frontend poderá reproduzir o cálculo para melhorar a experiência visual, mas o backend deverá ser a fonte oficial do status.
+
+Não permitir que o status fique divergente do checklist.
+
+7.3. Conclusão manual de etapas
+Os colaboradores deverão marcar manualmente as etapas concluídas.
+
+Ao marcar uma etapa:
+
+Identificar o colaborador autenticado.
+Registrar a data e hora utilizando o servidor.
+Atualizar a etapa como concluída.
+Registrar a ação no histórico.
+Recalcular o status atual.
+Recalcular o progresso.
+Atualizar o pedido no banco de dados.
+Sincronizar as informações com todos os colaboradores conectados.
+Exibir uma confirmação discreta de sucesso.
+Exemplo de mensagem:
+
+“Impressão concluída com sucesso. Status atualizado para Estampa.”
+
+Nenhuma etapa deverá ser concluída automaticamente sem ação de um colaborador.
+
+7.4. Conclusão fora da ordem
+Permitir que os colaboradores marquem etapas fora da sequência, pois alguns processos da produção têxtil podem acontecer paralelamente.
+
+Entretanto, o status atual deverá continuar indicando a primeira etapa pendente.
+
+Exemplo:
+Atendimento: concluído.
+Desenvolvimento: concluído.
+Impressão: pendente.
+Estampa: concluída.
+Corte: concluído.
+Nesse cenário:
+
+Status atual: Impressão.
+Progresso: 4/8.
+Ao concluir Impressão, o status deverá avançar diretamente para Costura.
+Nunca concluir automaticamente etapas intermediárias.
+
+Marcar Entrega antes de todas as demais etapas não deverá concluir integralmente o pedido.
+
+7.5. Desmarcar uma etapa concluída
+Permitir que uma etapa concluída seja reaberta para corrigir erros operacionais.
+
+Antes de desmarcar, apresentar uma confirmação:
+
+“Deseja reabrir a etapa Impressão deste pedido?”
+
+Ao confirmar:
+
+Alterar a etapa para pendente.
+Remover o registro de conclusão atual da etapa.
+Preservar a conclusão anterior no histórico de auditoria.
+Registrar quem reabriu a etapa.
+Registrar a data e hora da reabertura.
+Recalcular o status.
+Recalcular o progresso.
+Sincronizar a alteração com todos os usuários.
+Exemplo:
+Se o pedido estiver em Costura e a etapa Impressão for reaberta, o status atual deverá voltar automaticamente para Impressão.
+
+As demais etapas concluídas devem permanecer marcadas.
+
+7.6. Barra de progresso
+Calcular o progresso com base no número total de etapas concluídas:
+
+Progresso = etapas concluídas / 8 × 100
+
+Etapas concluídas	Progresso
+0/8	0%
+1/8	12,5%
+2/8	25%
+3/8	37,5%
+4/8	50%
+5/8	62,5%
+6/8	75%
+7/8	87,5%
+8/8	100%
+Exibir a barra de progresso tanto na lista principal quanto na tela de detalhes.
+
+7.7. Conclusão integral do pedido
+Quando todas as oito etapas estiverem concluídas:
+
+Alterar o status para “Concluído/Entregue”.
+Registrar a data e hora da conclusão integral.
+Registrar a conclusão no histórico.
+Exibir progresso de 100%.
+Remover o pedido da visualização padrão de pedidos ativos.
+Disponibilizar o pedido na tela Pedidos Concluídos.
+Exibir uma mensagem de sucesso:
+
+“Pedido #0042 concluído e entregue com sucesso!”
+
+Caso uma etapa de um pedido concluído seja reaberta:
+
+Remover a data de conclusão integral atual.
+Recalcular o status.
+Retornar automaticamente o pedido à lista de produção ativa.
+Preservar o histórico de conclusões anteriores.
+Nunca excluir automaticamente um pedido concluído.
+
+8. CADASTRO DE NOVO PEDIDO
+Criar uma tela específica acessada pelo botão:
+
+**+ Novo Pedido**
+O formulário deve ser simples, rápido e organizado em seções.
+
+Seção 1 — Dados do cliente
+Nome do cliente — obrigatório.
+Empresa — opcional.
+Telefone/WhatsApp — opcional.
+Seção 2 — Dados do produto
+Produto ou modelo — obrigatório.
+Tipo de tecido.
+Tipo de impressão ou estampa.
+Detalhes de acabamento.
+Observações técnicas.
+Disponibilizar sugestões de produtos:
+
+Camiseta Dryfit.
+Camiseta Tradicional.
+Camiseta Oversized.
+Camiseta Polo.
+Camiseta Gola Padre.
+Regata.
+Uniforme Esportivo.
+Uniforme Empresarial.
+Shorts.
+Jaqueta.
+Bandeira.
+Wind Banner.
+Painel Têxtil.
+Outros.
+Permitir digitação de produtos personalizados.
+
+Sugestões de tipos de impressão:
+
+Sublimação Total.
+Sublimação Localizada.
+DTF.
+Outros.
+Seção 3 — Grade de tamanhos
+Permitir selecionar uma grade inicial:
+
+Adulto.
+Infantil.
+Personalizada.
+Exibir campos numéricos para preencher as quantidades.
+
+Permitir adicionar ou remover tamanhos.
+
+Atualizar o total de peças em tempo real.
+
+Seção 4 — Imagens e mockups
+Disponibilizar uma área de upload com:
+
+Botão Selecionar Imagem.
+Arrastar e soltar arquivos no computador.
+Seleção de imagens da galeria do celular.
+Pré-visualização.
+Remoção de imagens antes do envio.
+Upload de imagens complementares.
+Seção 5 — Prazo de entrega
+Disponibilizar:
+Seletor de data.
+Campo de prazo obrigatório.
+Aviso visual para datas anteriores à data atual.
+Permitir cadastrar pedidos antigos quando necessário, mediante confirmação, para viabilizar a migração de pedidos já existentes.
+
+Seção 6 — Finalização
+Botões:
+
+Cancelar.
+Salvar Pedido.
+Ao clicar em Salvar Pedido:
+
+Validar todos os campos obrigatórios.
+Validar a grade de tamanhos.
+Realizar o upload das imagens.
+Gerar automaticamente o número do pedido.
+Criar o registro no banco de dados.
+Criar as oito etapas desmarcadas.
+Definir o status inicial como Atendimento.
+Registrar o colaborador responsável pelo cadastro.
+Registrar a data e hora.
+Exibir confirmação de sucesso.
+Redirecionar para os detalhes do pedido criado.
+Impedir o envio duplicado do formulário quando o usuário clicar várias vezes no botão Salvar.
+
+Caso algum erro aconteça, apresentar uma mensagem clara e preservar os dados já preenchidos.
+
+9. ACESSO COMPARTILHADO E PERMISSÕES
+O sistema deverá atender inicialmente a 10 colaboradores, com possibilidade de expansão futura sem necessidade de reconstrução da aplicação.
+
+Cada colaborador deverá possuir sua própria conta.
+
+Não utilizar uma conta compartilhada, pois cada ação precisa identificar corretamente seu responsável.
+
+9.1. Perfil Administrador
+Permissões:
+
+Visualizar todos os pedidos.
+Cadastrar pedidos.
+Editar pedidos.
+Marcar etapas.
+Reabrir etapas.
+Arquivar pedidos.
+Restaurar pedidos arquivados.
+Consultar todo o histórico.
+Cadastrar colaboradores.
+Editar colaboradores.
+Ativar e desativar contas.
+Redefinir senhas.
+Acessar configurações.
+9.2. Perfil Colaborador
+Permissões:
+
+Visualizar todos os pedidos.
+Cadastrar novos pedidos.
+Editar informações técnicas.
+Alterar mockups.
+Editar grades de tamanhos.
+Alterar prazos de entrega, com registro no histórico.
+Marcar etapas de produção.
+Reabrir etapas mediante confirmação.
+Consultar o histórico dos pedidos.
+Alterar sua própria senha.
+Restrições:
+
+Não pode excluir ou arquivar pedidos.
+Não pode cadastrar ou desativar colaboradores.
+Não pode alterar permissões.
+Não pode apagar registros de auditoria.
+Não pode modificar a numeração dos pedidos.
+Não pode alterar diretamente o status de produção.
+Todas as permissões devem ser verificadas no backend, e não apenas pela ocultação de botões no frontend.
+
+9.3. Gerenciamento de colaboradores
+Criar uma tela exclusiva para administradores, contendo:
+
+Nome do colaborador.
+E-mail.
+Perfil de acesso.
+Situação: ativo ou inativo.
+Último acesso.
+Botão para cadastrar novo colaborador.
+Botão para editar informações.
+Botão para redefinir senha.
+Botão para ativar ou desativar conta.
+Contas desativadas não poderão realizar login.
+
+Preservar o histórico de atividades dos colaboradores desativados.
+
+Impedir a desativação do último administrador ativo do sistema.
+
+10. SINCRONIZAÇÃO EM TEMPO REAL
+Todos os colaboradores deverão compartilhar a mesma base de dados.
+
+Exemplo de funcionamento:
+
+O colaborador A conclui a etapa Impressão pelo celular.
+O colaborador B está visualizando a lista de pedidos no computador.
+O colaborador C está visualizando os detalhes do mesmo pedido.
+Os três deverão visualizar a atualização do status automaticamente, sem precisar atualizar manualmente a página.
+Sincronizar em tempo real:
+
+Criação de pedidos.
+Atualização de status.
+Marcação e desmarcação de checkboxes.
+Alteração de prazos.
+Alteração de quantidades.
+Atualização de mockups.
+Conclusão de pedidos.
+Arquivamento de pedidos.
+Em condições normais, buscar propagar as alterações em até dois segundos.
+
+Em caso de perda de conexão:
+
+Exibir um aviso discreto de desconexão.
+Tentar reconectar automaticamente.
+Não informar que uma alteração foi salva antes de receber confirmação do servidor.
+Recarregar os dados atualizados após a reconexão.
+Utilizar atualização periódica como contingência.
+10.1. Controle de alterações simultâneas
+Considerar que vários colaboradores podem trabalhar no mesmo pedido simultaneamente.
+
+Implementar:
+Atualizações atômicas das etapas.
+Controle de versão para edição de informações do pedido.
+Prevenção de sobrescrita silenciosa de dados.
+Operações idempotentes para evitar registros duplicados.
+Bloqueio temporário do checkbox enquanto sua alteração estiver sendo processada.
+Se dois colaboradores concluírem a mesma etapa simultaneamente, registrar apenas uma conclusão efetiva e preservar a identificação do colaborador cuja operação foi confirmada primeiro.
+
+Se dois colaboradores alterarem etapas diferentes simultaneamente, preservar ambas as alterações.
+
+Recalcular o status a partir do estado atualizado e consistente de todas as etapas.
+
+11. HISTÓRICO DE ATIVIDADES
+Dentro de cada pedido, criar uma seção denominada:
+
+**Histórico do Pedido**
+Exibir uma linha do tempo ordenada da atividade mais recente para a mais antiga.
+
+Exemplos:
+02/12/2026 às 14:30 — João concluiu a etapa Impressão.
+02/12/2026 às 13:10 — Maria alterou o prazo de entrega de 05/12/2026 para 06/12/2026.
+02/12/2026 às 10:45 — Carlos substituiu o mockup do produto.
+02/12/2026 às 09:00 — Ana cadastrou o pedido.
+Criar também uma tela geral de histórico com filtros por:
+
+Colaborador.
+Número do pedido.
+Tipo de atividade.
+Período.
+O histórico deve identificar ações reais armazenadas no banco de dados.
+
+12. PEDIDOS CONCLUÍDOS E ARQUIVADOS
+Criar uma tela específica para consultar pedidos concluídos.
+
+Apresentar a mesma estrutura de lista vertical da tela principal.
+
+Incluir:
+Número do pedido.
+Cliente.
+Produto.
+Total de peças.
+Prazo originalmente definido.
+Data efetiva de conclusão.
+Status Concluído/Entregue.
+Permitir pesquisa e filtros por período.
+
+Ao clicar em um pedido concluído, permitir visualizar todas as suas informações, imagens, checklist e histórico.
+
+Disponibilizar também uma visualização de pedidos arquivados para administradores.
+
+Utilizar arquivamento lógico, evitando exclusão definitiva de informações.
+
+13. FUNCIONALIDADES COMPLEMENTARES
+Implementar as funcionalidades abaixo desde que não prejudiquem ou atrasem a implementação das funcionalidades obrigatórias.
+
+13.1. Impressão da Ordem de Produção
+Adicionar um botão denominado:
+
+**Imprimir OP**
+Gerar uma versão de impressão otimizada para papel A4 contendo:
+
+Identificação da Estamparia MP.
+Número do pedido.
+Cliente.
+Produto.
+Mockup.
+Grade de tamanhos.
+Total de peças.
+Observações técnicas.
+Prazo de entrega.
+Checklist com as oito etapas.
+Data de emissão.
+Permitir imprimir ou salvar como PDF utilizando os recursos do navegador.
+
+13.2. Duplicar pedido
+Adicionar uma opção denominada:
+
+**Duplicar Pedido**
+Útil para clientes que repetem encomendas.
+
+Copiar:
+Dados do cliente.
+Produto.
+Especificações técnicas.
+Grade de tamanhos.
+Mockups.
+Não copiar:
+
+Número do pedido.
+Checklist concluído.
+Histórico.
+Data de conclusão.
+Solicitar um novo prazo de entrega antes de salvar.
+
+13.3. Exportação de pedidos
+Permitir que o administrador exporte a lista de pedidos em CSV compatível com Excel, contendo:
+
+Número do pedido.
+Cliente.
+Produto.
+Quantidade total.
+Prazo de entrega.
+Status.
+Progresso.
+Data de cadastro.
+Data de conclusão.
+A exportação deve respeitar os filtros aplicados.
+
+14. SEGURANÇA E CONFIABILIDADE
+Implementar boas práticas de segurança:
+
+Hash seguro de senhas utilizando bcrypt ou Argon2.
+Autenticação segura.
+Controle de sessão.
+Rotas protegidas.
+Validação de entradas no frontend e backend.
+Proteção contra injeções e scripts maliciosos.
+Verificação de permissões em todas as operações.
+Limitação de tentativas repetidas de login.
+Validação de tipo e tamanho dos arquivos enviados.
+Proteção de acesso às imagens e dados dos pedidos.
+HTTPS no ambiente de produção.
+Credenciais e segredos em variáveis de ambiente.
+Estratégia documentada de backup do banco de dados e imagens.
+Registro de erros sem exposição de informações sensíveis.
+Criar um mecanismo seguro para configuração do primeiro administrador.
+
+Não criar credenciais padrão previsíveis em ambiente de produção.
+
+Não armazenar chaves secretas diretamente no código-fonte.
+
+Considerar os princípios de proteção de dados da LGPD, especialmente em relação aos dados dos clientes e colaboradores.
+
+15. FLUXO COMPLETO DO USUÁRIO
+Fluxo 1 — Cadastro de pedido
+Login → Lista de pedidos → Novo Pedido → Dados do cliente → Produto → Grade de tamanhos → Upload de mockup → Prazo de entrega → Salvar → Número automático → Status Atendimento.
+
+Fluxo 2 — Produção
+Login → Lista de pedidos → Selecionar pedido → Visualizar mockup e especificações → Executar etapa → Marcar checkbox → Registrar responsável e horário → Atualizar status automaticamente → Sincronizar com toda a equipe.
+
+Fluxo 3 — Acompanhamento de prazos
+Login → Lista de pedidos → Filtrar urgentes ou atrasados → Abrir pedido → Verificar etapa pendente → Identificar progresso → Consultar histórico.
+
+Fluxo 4 — Finalização
+Abrir pedido → Concluir todas as oito etapas → Status Concluído/Entregue → Progresso 100% → Registrar conclusão → Disponibilizar em Pedidos Concluídos.
+
+Fluxo 5 — Correção de produção
+Abrir pedido → Desmarcar etapa concluída → Confirmar reabertura → Registrar responsável → Recalcular status → Atualizar progresso → Sincronizar com a equipe.
+
+16. ESTADOS DA INTERFACE E TRATAMENTO DE ERROS
+Todas as telas devem possuir estados adequados para:
+
+Carregamento.
+Lista vazia.
+Nenhum resultado encontrado.
+Erro de conexão.
+Sessão expirada.
+Erro no upload de imagem.
+Erro de validação.
+Operação concluída com sucesso.
+Utilizar mensagens claras em português, como:
+
+“Nenhum pedido cadastrado.”
+“Nenhum pedido encontrado para os filtros selecionados.”
+“Pedido salvo com sucesso.”
+“Não foi possível salvar a alteração. Tente novamente.”
+“Sua conexão foi interrompida.”
+“Este pedido foi atualizado por outro colaborador. Revise os dados antes de salvar.”
+Evitar mensagens técnicas incompreensíveis para os colaboradores.
+
+17. TESTES OBRIGATÓRIOS E CRITÉRIOS DE ACEITAÇÃO
+Antes de considerar o sistema concluído, executar testes reais de frontend, backend e integração.
+
+Teste 1 — Cadastro
+Cadastrar um pedido com cliente, produto, mockup, prazo e grade de tamanhos.
+
+Resultado esperado: pedido salvo com número automático, quantidade correta, oito etapas e status Atendimento.
+
+Teste 2 — Numeração simultânea
+Cadastrar dois pedidos simultaneamente com usuários diferentes.
+
+Resultado esperado: números únicos e ausência de duplicações.
+
+Teste 3 — Atualização de status
+Marcar Atendimento e Desenvolvimento.
+
+Resultado esperado: status Impressão e progresso de 25%.
+
+Teste 4 — Conclusão fora da ordem
+Marcar Corte enquanto Impressão estiver pendente.
+
+Resultado esperado: status permanece Impressão.
+
+Teste 5 — Reabertura
+Desmarcar uma etapa anterior já concluída.
+
+Resultado esperado: status retorna para a primeira etapa pendente e histórico registra a reabertura.
+
+Teste 6 — Conclusão integral
+Marcar todas as oito etapas.
+
+Resultado esperado: status Concluído/Entregue, progresso de 100% e pedido disponível na lista de concluídos.
+
+Teste 7 — Reabertura de pedido concluído
+Desmarcar uma etapa de um pedido concluído.
+
+Resultado esperado: pedido retorna à lista de produção ativa.
+
+Teste 8 — Sincronização
+Abrir o mesmo pedido em dois navegadores com contas diferentes.
+
+Resultado esperado: ao concluir uma etapa em um navegador, a alteração aparece automaticamente no outro.
+
+Teste 9 — Auditoria
+Marcar e desmarcar etapas com diferentes colaboradores.
+
+Resultado esperado: identificação correta de cada colaborador, data e hora.
+
+Teste 10 — Responsividade
+Testar a aplicação em resoluções de desktop, tablet e celular, incluindo telas de 360 pixels de largura.
+
+Resultado esperado: lista vertical funcional, informações legíveis, checkboxes acessíveis e ausência de rolagem horizontal desnecessária.
+
+Teste 11 — Persistência
+Cadastrar pedidos, atualizar etapas, encerrar sessão e reiniciar a aplicação.
+
+Resultado esperado: todos os dados continuam armazenados.
+
+Teste 12 — Prazos
+Cadastrar pedidos atrasados, para hoje, para amanhã e para datas futuras.
+
+Resultado esperado: indicadores de urgência e cores apresentados corretamente.
+
+Teste 13 — Permissões
+Tentar acessar funcionalidades administrativas com uma conta de colaborador.
+
+Resultado esperado: acesso bloqueado pelo backend.
+
+Teste 14 — Quantidades
+Alterar as quantidades da grade e tentar inserir valores negativos ou decimais.
+
+Resultado esperado: total recalculado corretamente e valores inválidos rejeitados.
+
+Teste 15 — Upload
+Enviar e substituir imagens de mockup.
+
+Resultado esperado: imagens armazenadas, visualizadas corretamente e alterações registradas.
+
+Teste 16 — Alterações simultâneas
+Dois colaboradores marcam etapas diferentes do mesmo pedido simultaneamente.
+
+Resultado esperado: ambas as alterações são preservadas e o status final corresponde ao checklist atualizado.
+
+Teste 17 — Busca
+Pesquisar um mesmo pedido utilizando 42, 0042 e #0042.
+
+Resultado esperado: localizar corretamente o pedido correspondente em todas as pesquisas.
+
+18. ORDEM DE IMPLEMENTAÇÃO
+Desenvolva o projeto seguindo esta prioridade:
+
+**Fase 1 — Infraestrutura**
+Banco de dados.
+Backend.
+Autenticação.
+Usuários e permissões.
+Numeração automática.
+**Fase 2 — Gestão de pedidos**
+Cadastro.
+Lista vertical.
+Busca.
+Filtros.
+Detalhes do pedido.
+Grade de tamanhos.
+Upload de mockups.
+**Fase 3 — Controle de produção**
+Checklist das oito etapas.
+Cálculo automático de status.
+Progresso.
+Controle de prazos.
+Auditoria.
+Pedidos concluídos.
+**Fase 4 — Operação compartilhada**
+Sincronização em tempo real.
+Controle de concorrência.
+Gerenciamento de colaboradores.
+Tratamento de erros.
+**Fase 5 — Funcionalidades complementares**
+Impressão da Ordem de Produção.
+Duplicação de pedidos.
+Exportação CSV.
+**Fase 6 — Validação e publicação**
+Testes funcionais.
+Testes de segurança.
+Testes de responsividade.
+Correção de erros.
+Preparação para implantação em produção.
+19. INSTRUÇÕES FINAIS PARA O EMERGENT
+Construa efetivamente toda a aplicação descrita neste documento.
+
+Não entregue apenas uma explicação, planejamento, wireframe, página de demonstração ou protótipo visual.
+
+Não utilize dados simulados como substitutos de uma integração real com o banco de dados.
+
+Dados fictícios poderão ser utilizados exclusivamente em ambiente de testes e deverão ser removidos antes da publicação.
+
+Não implemente Kanban.
+
+Não substitua o checklist por um seletor manual de status.
+
+Não altere os nomes nem a ordem das oito etapas obrigatórias.
+
+Não deixe botões sem funcionalidade.
+
+Não implemente funcionalidades financeiras, estoque, emissão fiscal, folha de pagamento ou CRM complexo nesta versão inicial. O foco principal é a gestão de pedidos e o controle de produção têxtil.
+
+Caso seja necessário tomar alguma decisão técnica não especificada, priorize:
+
+Integridade dos dados.
+Segurança.
+Facilidade de utilização.
+Velocidade operacional.
+Responsividade.
+Manutenção futura.
+Escalabilidade.
+Baixo custo de infraestrutura.
+Quando houver limitações da plataforma ou dependência de serviços externos, informe claramente quais configurações são necessárias. Não simule funcionalidades que dependam desses serviços.
+
+Ao finalizar, disponibilize:
+
+Aplicação funcional.
+Frontend e backend integrados.
+Banco de dados persistente.
+Sistema de autenticação.
+Mecanismo de configuração do administrador inicial.
+Gerenciamento de colaboradores.
+Lista de pedidos operacional.
+Checklist completamente funcional.
+Sincronização entre usuários.
+Instruções para implantação.
+Instruções para cadastrar os 10 colaboradores.
+Documentação resumida do sistema.
+Orientações para backup.
+Relatório dos testes executados e eventuais limitações identificadas.
+O resultado final deve ser um sistema profissional, seguro, rápido e intuitivo, que possa ser utilizado diariamente pela equipe da Estamparia MP, inclusive por colaboradores com pouca experiência em tecnologia.
+
+A experiência principal deve ser tão simples quanto abrir o sistema, localizar um pedido, visualizar sua arte, conferir suas informações e marcar a etapa de produção concluída.
+
+**Inicie agora o desenvolvimento completo do MP Produção — Gestão de Produção Têxtil.**
