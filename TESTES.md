@@ -45,3 +45,14 @@ Onze testes automatizados de integração passaram, incluindo:
 JavaScript verificado sintaticamente; removidas as telas e blocos do histórico
 de atividades do frontend, sem apagar a auditoria do banco. Não há navegador
 executável neste ambiente; o teste visual deve ser realizado após a instalação.
+
+## Edição Railway — validação local
+14 testes automatizados passaram: os 11 anteriores e 3 novos de migração.
+Foram executadas criação de backup real com orçamento pago, ordem de
+produção, usuário, imagem e Excel, importação e reinicialização simulada
+em processos separados, autenticação HTTPS e conferência do PDF e anexos.
+Também foram testadas recusa de sobrescrita, ZIP malicioso, backup que não
+contém arquivos referenciados e ausência de volume no inicializador.
+JavaScript validado sintaticamente. A imagem Docker não foi construída
+neste ambiente e a conta Railway não foi acessada: implantação, rede,
+volume e DNS reais precisam ser validados no painel do usuário.

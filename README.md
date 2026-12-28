@@ -79,3 +79,13 @@ Identifique o IPv4 do computador (ex.: 192.168.1.100). Nos demais dispositivos c
 `python -m unittest discover -s tests -v`
 
 Os testes criam uma base temporária isolada. Veja TESTES.md para resultados e limites. Antes de usar diariamente, faça homologação com a equipe, incluindo navegador de celulares e tablets, volume real, backups, regras comerciais e rede local. O código é uma base funcional para desenvolvimento evolutivo e não uma implantação já configurada.
+
+## 9. Hospedagem Railway — edição V6
+Esta distribuição inclui Dockerfile Python 3.12, inicialização segura
+para Railway e importação inicial de um backup local. Siga
+**INSTALACAO_RAILWAY.txt**. Não copie o banco real para o repositório.
+O volume /data é obrigatório, com dados ativos em /data/mp_producao.
+O inicializador aguarda um backup no volume privado, sem criar base vazia
+automaticamente; realiza importação inicial verificada e nunca sobrescreve
+um banco existente. Cookies seguros exigem HTTPS em Railway. O projeto
+local Windows continua usando seu método anterior de inicialização.

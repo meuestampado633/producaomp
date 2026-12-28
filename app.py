@@ -105,6 +105,9 @@ class Settings(Model):
     company:str=Field(min_length=1,max_length=150)
     phone:str=Field(max_length=80); email:str=Field(max_length=254); address:str=Field(max_length=400)
     quote_terms:str=Field(max_length=3000)
+@app.get("/health")
+def health(): return {"status":"ok"}
+
 @app.get("/")
 @app.get("/pedidos/{number:int}")
 def index(number:int|None=None): return FileResponse(BASE/"static/index.html")
