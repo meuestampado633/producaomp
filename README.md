@@ -1,3 +1,9 @@
+# Atualização V7 — MP Gestão Inteligente
+
+**Leia ATUALIZACAO_V7.md antes de publicar.** A atualização mantém o banco V6 e acrescenta IA, licitações, Mercado Livre e NF-e opcional por Olist. Não repita a instalação inicial de produção.
+
+---
+
 # MP Produção — Estamparia MP
 
 Aplicação web com backend Python (FastAPI), SQLite persistente, HTML/CSS/JavaScript e interface em português. Não é necessário instalar Node.js ou contratar API de IA. Projeto editável no Visual Studio Code.

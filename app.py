@@ -19,6 +19,7 @@ DUMMY_HASH=hash_password(secrets.token_hex(24))
 @asynccontextmanager
 async def lifespan(app):
     init()
+    v7.init()
     yield
 app=FastAPI(title="MP Produção", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static",StaticFiles(directory=BASE/"static"),name="static")
@@ -133,7 +134,7 @@ def login(x:Login,req:Request):
             c.execute("UPDATE users SET last_login_at=? WHERE id=?",(now(),row["id"]))
     if not ok: error("E-mail ou senha incorretos.",401)
     result=JSONResponse({"id":row["id"],"name":row["name"],"role":row["role"],"csrf":csrf})
-    result.set_cookie(COOKIE,token,max_age=43200,httponly=True,secure=SECURE,samesite="strict",path="/")
+    result.set_cookie(COOKIE,token,max_age=43200,httponly=True,secure=SECURE,samesite="lax",path="/")
     return result
 
 @app.get("/api/me")
@@ -141,7 +142,7 @@ def me(u=Depends(auth)): return u
 @app.post("/api/logout")
 def logout(req:Request,u=Depends(auth)):
     with db(True) as c: c.execute("DELETE FROM sessions WHERE token_hash=?",(digest(req.cookies[COOKIE]),))
-    res=JSONResponse({"ok":True}); res.delete_cookie(COOKIE,path="/",secure=SECURE,httponly=True,samesite="strict"); return res
+    res=JSONResponse({"ok":True}); res.delete_cookie(COOKIE,path="/",secure=SECURE,httponly=True,samesite="lax"); return res
 
 def doc(c,id):
     row=c.execute("SELECT * FROM documents WHERE id=?",(id,)).fetchone()
@@ -652,3 +653,7 @@ def by_number(number:int,u=Depends(auth)):
         if not r: error("Pedido não encontrado.",404)
         permitted(r,u)
         return {"id":r["id"]}
+
+# V7: somente tabelas novas, mantendo as rotas e o arquivo SQLite existentes.
+import v7
+v7.install(app)
