@@ -1,3 +1,9 @@
+# MP Gestão Inteligente V9 — Estoque e Costura
+
+**Para atualizar o sistema em produção, siga ATUALIZACAO_V9.md.** As seções de versões anteriores abaixo são históricas. O módulo Mercado Livre foi desativado; o Olist fiscal permanece opcional.
+
+---
+
 # MP Gestão Inteligente V8 — Financeiro e Assistente MP
 
 **Para atualizar o sistema já ativo no Railway, leia primeiro ATUALIZACAO_V8.md.** Não faça uma instalação inicial, nem crie outro volume ou banco.

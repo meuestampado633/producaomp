@@ -1,3 +1,12 @@
+# Validação V9
+
+- `python -m unittest discover -s tests -v`: 27 testes aprovados.
+- `node tests/test_v8_frontend.js` e `node tests/test_v9_frontend.js`: aprovados.
+- Migração testada de um banco produzido pelo código V8, preservando pedido, valor e login.
+- Nenhum acesso ao banco de produção. Conferir a interface no navegador após a implantação.
+
+---
+
 # Validação — versão 3
 Oito testes de integração automatizados passaram: criação, checklist,
 numeração concorrente, autenticação/autorização, CSRF, quantidades,

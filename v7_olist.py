@@ -83,8 +83,7 @@ def fiscal_enabled(): return os.getenv("OLIST_FISCAL_ENABLED")=="1"
 def status(u=Depends(admin)):
     with db() as c:
         linked=bool(c.execute("SELECT 1 FROM v7_olist_token").fetchone())
-        channels=[dict(r) for r in c.execute("SELECT * FROM v7_channels")]
-    return {"configured":env_ready(),"connected":linked and env_ready(),"fiscal_enabled":fiscal_enabled(),"channels":channels,"redirect_uri":os.getenv("OLIST_REDIRECT_URI",""),"ai_configured":bool(os.getenv("OPENAI_API_KEY"))}
+    return {"configured":env_ready(),"connected":linked and env_ready(),"fiscal_enabled":fiscal_enabled(),"redirect_uri":os.getenv("OLIST_REDIRECT_URI",""),"ai_configured":bool(os.getenv("OPENAI_API_KEY"))}
 @router.post("/olist/connect")
 def connect(u=Depends(admin)):
     cipher()
@@ -120,7 +119,6 @@ class Base(BaseModel): model_config=ConfigDict(extra="forbid",str_strip_whitespa
 class Channel(Base):
     account:Literal["Meu Estampado Vânia","Meu Estampado Claudete"]
     channel_id:int=Field(gt=0)
-@router.put("/olist/channels")
 def channel(x:Channel,u=Depends(admin)):
     with db(True) as c:
         current=c.execute("SELECT * FROM v7_channels WHERE account=?",(x.account,)).fetchone()
@@ -153,7 +151,6 @@ def normalize_order(o,channel_id):
 class Sync(Base):
     days:int=Field(default=14,ge=1,le=90)
     offset:int=Field(default=0,ge=0,le=100000)
-@router.post("/market/sync")
 def sync(x:Sync,u=Depends(admin)):
     if not SYNC_LOCK.acquire(blocking=False): fail("Sincronização em andamento.",409)
     try:
@@ -184,7 +181,6 @@ def sync(x:Sync,u=Depends(admin)):
             updated+=1
         return {"updated":updated,"channels":list(found.values()),"next_offset":x.offset+len(rows) if len(rows)==15 else None}
     finally: SYNC_LOCK.release()
-@router.get("/market")
 def market(u=Depends(auth)):
     with db() as c:
         orders=[]
@@ -199,7 +195,6 @@ def market(u=Depends(auth)):
 class MarketUpdate(Base):
     stage:str
     responsible:str=Field(default="",max_length=150)
-@router.put("/market/{id}")
 def stage(id:int,x:MarketUpdate,u=Depends(auth)):
     if x.stage not in STAGES: fail("Etapa inválida.")
     with db(True) as c:
@@ -212,14 +207,12 @@ def stage(id:int,x:MarketUpdate,u=Depends(auth)):
 class Product(Base):
     name:str=Field(min_length=1,max_length=200)
     size:str=Field(default="",max_length=100)
-@router.post("/market/products")
 def product(x:Product,u=Depends(admin)):
     with db(True) as c:
         sku="MP-"+secrets.token_hex(5).upper()
         id=c.execute("INSERT INTO v7_products(name,size,internal_sku) VALUES(?,?,?)",(x.name,x.size,sku)).lastrowid
     return {"id":id,"sku":sku}
 
-@router.post("/market/products/{id}/image")
 def product_image(id:int,file:UploadFile=File(...),u=Depends(admin)):
     raw=file.file.read(10*1024*1024+1)
     if not raw or len(raw)>10*1024*1024: fail("Imagem vazia ou maior que 10 MB.")
@@ -235,7 +228,6 @@ def product_image(id:int,file:UploadFile=File(...),u=Depends(admin)):
         if not c.execute("SELECT 1 FROM v7_products WHERE id=?",(id,)).fetchone(): fail("Produto não encontrado.",404)
         c.execute("INSERT INTO v7_product_images VALUES(?,?) ON CONFLICT(product_id) DO UPDATE SET image=excluded.image",(id,b.getvalue()))
     return {"ok":True}
-@router.get("/market/products/{id}/image")
 def product_image_get(id:int,u=Depends(auth)):
     with db() as c: r=c.execute("SELECT image FROM v7_product_images WHERE product_id=?",(id,)).fetchone()
     if not r: fail("Imagem não encontrada.",404)
@@ -243,7 +235,6 @@ def product_image_get(id:int,u=Depends(auth)):
 class Link(Base):
     source_key:str=Field(pattern="^[a-f0-9]{64}$")
     product_id:int=Field(gt=0)
-@router.put("/market/products/link")
 def link(x:Link,u=Depends(admin)):
     with db(True) as c:
         if not c.execute("SELECT 1 FROM v7_products WHERE id=?",(x.product_id,)).fetchone(): fail("Produto não encontrado.",404)

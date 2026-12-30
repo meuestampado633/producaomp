@@ -140,6 +140,8 @@ INSERT OR IGNORE INTO settings VALUES ('company','Estamparia MP'),('phone',''),(
         except BaseException:
             c.rollback()
             raise
+        from v9_ops import init as ops_init
+        ops_init(c)
     finally: c.close()
 
 def next_number(c,kind):

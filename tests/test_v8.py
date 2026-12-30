@@ -84,6 +84,6 @@ class V8Tests(unittest.TestCase):
         after=self.snapshot(yesterday,today())
         self.assertEqual(after["series"][0]["received_cents"]-before["series"][0]["received_cents"],10000)
         self.assertEqual(after["period"]["received_cents"]-before["period"]["received_cents"],10000)
-        self.assertEqual(next(x for x in after["market"] if x["account"]=="Teste V8")["gross_cents"],5000)
+        self.assertNotIn("market",after)
         self.assertEqual(TestClient(app).get("/api/v8/dashboard").status_code,401)
 if __name__=="__main__":unittest.main()

@@ -130,21 +130,11 @@ def dashboard(c,start,end):
         remaining=max(0,s["total"]-paid_asof[s["id"]])
         if remaining: open_rows.append({"id":s["id"],"number":s["number"],"kind":s["kind"],"archived":s["archived"],"customer":s["customer"],"date":str(s["date"]),"total_cents":s["total"],"received_cents":paid_asof[s["id"]],"remaining_cents":remaining})
     open_rows.sort(key=lambda r:(-r["remaining_cents"],r["date"]))
-    ml=defaultdict(lambda:{"count":0,"gross_cents":0,"missing_price":0})
-    for r in c.execute("SELECT o.*,ch.account FROM v7_market_orders o JOIN v7_channels ch USING(channel_id)"):
-        try: p=json.loads(r["payload"]); dt=local_day(p.get("date"))
-        except (ValueError,TypeError): continue
-        if not dt or not start<=dt<=end or r["source_status"] not in (1,3,4,5,6,7): continue
-        info=ml[r["account"]]; info["count"]+=1
-        gross=p.get("total_cents")
-        if type(gross) is int and gross>=0: info["gross_cents"]+=gross
-        else: info["missing_price"]+=1
     return {"start":str(start),"end":str(end),"previous_start":str(prev_start),"previous_end":str(prev_end),
             "period":metrics(start,end),"previous":metrics(prev_start,prev_end),"series":list(buckets.values()),"granularity":"monthly" if monthly else "weekly" if weekly else "daily",
             "methods":[{"method":k,"amount_cents":v} for k,v in sorted(methods.items(),key=lambda x:-x[1])],
             "outstanding_cents":sum(r["remaining_cents"] for r in open_rows),"outstanding_count":len(open_rows),
             "outstanding":open_rows[:50],"undated_legacy_cents":unknown_legacy,
-            "market":[{"account":k,**v} for k,v in sorted(ml.items())],
             "production_open":sum(not o["archived"] and not o["completed_at"] for o in orders),
             "production_completed":sum(not o["archived"] and bool(o["completed_at"]) for o in orders),
             "pending_quotes":sum(not q["archived"] and q["status"]=="Aguardando entrada" for q in quotes.values()),

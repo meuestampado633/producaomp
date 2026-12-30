@@ -49,28 +49,11 @@ class V7Tests(unittest.TestCase):
         self.assertEqual(r,again)
         o=self.c.get("/api/documents/"+str(r["order_id"])).json()
         self.assertEqual(o["total_quantity"],10);self.assertEqual(o["total_cents"],20000);self.assertIsNone(o["payment"])
-    def test_market_sync_and_mapping(self):
-        self.put("/olist/channels",{"account":v7_olist.ACCOUNTS[0],"channel_id":987})
-        self.put("/olist/channels",{"account":v7_olist.ACCOUNTS[1],"channel_id":988})
-        sample={"id":12345,"numeroPedido":99,"situacao":3,"ecommerce":{"id":987,"nome":"ML Vania","numeroPedidoEcommerce":"ML123"},"itens":[{"produto":{"id":420,"sku":"","descricao":"Cortina"},"quantidade":2,"infoAdicional":"1,50x2,20"}],"dataLimiteDespacho":"2027-01-05"}
-        other={**sample,"id":12346,"ecommerce":{"id":988,"nome":"ML Claudete"}}
-        def remote(method,path,**kwargs):
-            self.assertEqual(method,"GET")
-            return {"itens":[sample,other]} if path=="/pedidos" else other if path.endswith("12346") else sample
-        with patch.object(v7_olist,"request",side_effect=remote):
-            self.post("/market/sync",{"days":14,"offset":0})
-            self.post("/market/sync",{"days":14,"offset":0})
-        orders=self.c.get("/api/v7/market").json()["orders"]
-        self.assertEqual(len([o for o in orders if o["remote_id"] in (12345,12346)]),2)
-        o=next(o for o in orders if o["remote_id"]==12345);self.assertTrue(o["eligible"])
-        product=self.post("/market/products",{"name":"Cortina","size":"1,50x2,20"})
-        self.put("/market/products/link",{"source_key":o["items"][0]["source_key"],"product_id":product["id"]})
-        self.put("/market/12345",{"stage":"A produzir","responsible":"Operador"})
-        sample["situacao"]=2
-        with patch.object(v7_olist,"request",side_effect=remote): self.post("/market/sync",{"days":14,"offset":0})
-        o=next(o for o in self.c.get("/api/v7/market").json()["orders"] if o["remote_id"]==12345)
-        self.assertFalse(o["eligible"]);self.assertEqual(o["items"][0]["mapped_product"],product["id"])
-        self.assertEqual(self.c.put("/api/v7/market/12345",headers=self.h,json={"stage":"Impressão","responsible":"X"}).status_code,409)
+    def test_market_routes_retired(self):
+        self.assertEqual(self.c.get("/api/v7/market").status_code,404)
+        self.assertEqual(self.c.post("/api/v7/market/sync",headers=self.h,json={"days":30}).status_code,404)
+        self.assertEqual(self.c.put("/api/v7/olist/channels",headers=self.h,json={"account":"Conta","channel_id":987}).status_code,404)
+        self.assertNotIn("channels",self.c.get("/api/v7/olist/status").json())
     def test_fiscal_manual_and_no_duplicate(self):
         p=payload();p["items"][0]["unit_cents"]=1000
         d=self.c.post("/api/documents",headers=self.h,json=p).json();id=d["id"]

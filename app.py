@@ -63,6 +63,7 @@ class Size(Model):
     grade:Literal["male","baby","child","custom"]|None=None
     size:str=Field(min_length=1,max_length=30)
     quantity:StrictInt=Field(ge=0,le=1000000)
+    stock_id:int|None=None
 class Img(Model):
     id:str=Field(pattern=r"^[a-f0-9]{32}$"); label:str=Field(default="",max_length=80)
 class Item(Model):
@@ -204,6 +205,7 @@ def permitted(d,u):
     if d["archived"] and u["role"]!="admin": error("Registro arquivado.",403)
 def editable(d,u):
     permitted(d,u)
+    if d["deleted_at"]: error("Registro excluído das listas, somente consulta.",409)
     if d["archived"]: error("Restaure o registro antes de editar.",409)
     if d["kind"]=="quote" and d["status"] in ("Pago","Entrada paga"): error("Orçamento com pagamento registrado não pode ser editado. Preserve o valor contratado.",409)
 
@@ -239,6 +241,9 @@ def totals(x):
 def write_items(c,id,items,u,editing=False):
     old={r["id"]:dict(r) for r in c.execute("SELECT * FROM items WHERE document_id=?",(id,))}
     used=set()
+    kind=doc(c,id)["kind"]
+    before=v9_ops.allocations(c,id) if kind=="order" else {}
+    products={r["id"]:dict(r) for r in c.execute("SELECT * FROM v9_stock")}
     c.execute("UPDATE items SET position=-position-1 WHERE document_id=?",(id,))
     for pos,item in enumerate(items):
         vals=(pos,item.model,item.fabric,item.color,item.printing,item.finishing,item.notes,item.unit_cents,item_grade(item))
@@ -248,11 +253,13 @@ def write_items(c,id,items,u,editing=False):
             c.execute("UPDATE items SET position=?,model=?,fabric=?,color=?,printing=?,finishing=?,notes=?,unit_cents=?,grade=? WHERE id=?",(*vals,iid))
         else:
             iid=c.execute("INSERT INTO items(document_id,position,model,fabric,color,printing,finishing,notes,unit_cents,grade) VALUES(?,?,?,?,?,?,?,?,?,?)",(id,*vals)).lastrowid
-        previous={(r["grade"],r["size"].upper()):r["separated"] for r in c.execute("SELECT * FROM sizes WHERE item_id=?",(iid,))}
+        previous={(r["grade"],r["size"].upper()):dict(r) for r in c.execute("SELECT * FROM sizes WHERE item_id=?",(iid,))}
         c.execute("DELETE FROM sizes WHERE item_id=?",(iid,))
         for j,s in enumerate(item.sizes):
             grade=size_grade(item,s)
-            c.execute("INSERT INTO sizes(item_id,size,quantity,separated,grade,position) VALUES(?,?,?,?,?,?)",(iid,s.size.upper(),s.quantity,min(s.quantity,previous.get((grade,s.size.upper()),0)),grade,j))
+            prior=previous.get((grade,s.size.upper()))
+            stock_id,ignored=v9_ops.resolve_size(c,products,item,s,prior,old.get(iid),kind)
+            c.execute("INSERT INTO sizes(item_id,size,quantity,separated,grade,position,stock_id,stock_ignored_qty) VALUES(?,?,?,?,?,?,?,?)",(iid,s.size.upper(),s.quantity,min(s.quantity,prior["separated"] if prior else 0),grade,j,stock_id,ignored))
         c.execute("DELETE FROM item_images WHERE item_id=?",(iid,))
         for j,im in enumerate(item.images):
             r=c.execute("SELECT * FROM images WHERE id=?",(im.id,)).fetchone()
@@ -261,6 +268,7 @@ def write_items(c,id,items,u,editing=False):
             c.execute("INSERT INTO item_images VALUES(?,?,?,?)",(iid,im.id,j,im.label))
     for iid in old.keys()-used:
         c.execute("DELETE FROM sizes WHERE item_id=?",(iid,)); c.execute("DELETE FROM item_images WHERE item_id=?",(iid,)); c.execute("DELETE FROM items WHERE id=?",(iid,))
+    if kind=="order": v9_ops.apply_order_delta(c,id,before,u)
 def create_doc(c,x,u,quote_id=None):
     existing=c.execute("SELECT id,created_by FROM documents WHERE request_id=?",(x.request_id,)).fetchone()
     if existing:
@@ -345,7 +353,7 @@ def separate(id:int,sid:int,x:Separation,u=Depends(auth)):
         return read_document(c,id)
 
 def copy_doc(d,kind,delivery,request_id):
-    return Document(kind=kind,customer_name=d["customer_name"],customer_company=d["customer_company"],customer_phone=d["customer_phone"],delivery_date=delivery,valid_until=d["valid_until"] if kind=="quote" else None,notes=d["notes"],discount_cents=d["discount_cents"],request_id=request_id,items=[Item(model=i["model"],grade=i["grade"],fabric=i["fabric"],color=i["color"],printing=i["printing"],finishing=i["finishing"],notes=i["notes"],unit_cents=i["unit_cents"],sizes=[Size(grade=s["grade"],size=s["size"],quantity=s["quantity"]) for s in i["sizes"]],images=[Img(id=im["id"],label=im["label"]) for im in i["images"]]) for i in d["items"]])
+    return Document(kind=kind,customer_name=d["customer_name"],customer_company=d["customer_company"],customer_phone=d["customer_phone"],delivery_date=delivery,valid_until=d["valid_until"] if kind=="quote" else None,notes=d["notes"],discount_cents=d["discount_cents"],request_id=request_id,items=[Item(model=i["model"],grade=i["grade"],fabric=i["fabric"],color=i["color"],printing=i["printing"],finishing=i["finishing"],notes=i["notes"],unit_cents=i["unit_cents"],sizes=[Size(grade=s["grade"],size=s["size"],quantity=s["quantity"],stock_id=s.get("stock_id")) for s in i["sizes"]],images=[Img(id=im["id"],label=im["label"]) for im in i["images"]]) for i in d["items"]])
 
 @app.post("/api/documents/{id}/duplicate")
 def duplicate(id:int,x:Duplicate,u=Depends(auth)):
@@ -393,15 +401,28 @@ def pay(id:int,x:Payment,u=Depends(admin)):
 def archive(id:int,x:Step,u=Depends(admin)):
     with db(True) as c:
         d=doc(c,id)
+        if d["deleted_at"]: error("Registro excluído das listas.",409)
         if bool(d["archived"])!=x.completed:
             c.execute("UPDATE documents SET archived=?,updated_at=?,version=version+1 WHERE id=?",(int(x.completed),now(),id))
             log(c,id,u["id"],"arquivamento" if x.completed else "restauração","Registro arquivado." if x.completed else "Registro restaurado.")
         return {"ok":True}
 
 def norm(x): return "".join(ch for ch in unicodedata.normalize("NFD",x.casefold()) if not unicodedata.combining(ch))
-def listing(c,kind,mode,search,status,due,sort,start,end):
+def listing(c,kind,mode,search,status,due,sort,start,end,payment_status=""):
     rows=[dict(r) for r in c.execute("""SELECT d.*,COALESCE((SELECT group_concat(model,' · ') FROM items WHERE document_id=d.id),'') AS product,
-      (SELECT count(*) FROM steps WHERE document_id=d.id AND completed=1) AS progress FROM documents d WHERE kind=?""",(kind,))]
+      (SELECT count(*) FROM steps WHERE document_id=d.id AND completed=1) AS progress, (SELECT ii.image_id FROM items i JOIN item_images ii ON ii.item_id=i.id WHERE i.document_id=d.id ORDER BY i.position,ii.position LIMIT 1) AS thumbnail FROM documents d WHERE kind=? AND deleted_at IS NULL""",(kind,))]
+    if kind=="order":
+        # Compute status for all rows before pagination; do not calculate using only the displayed page.
+        quote_totals={r["id"]:r["total_cents"] for r in c.execute("SELECT id,total_cents FROM documents WHERE kind='quote'")}
+        legacy={r["id"] for r in c.execute("SELECT id FROM documents WHERE kind='quote' AND status='Pago'")}
+        qp={r["quote_id"]:r["amount"] for r in c.execute("SELECT quote_id,sum(amount_cents) amount FROM quote_payments GROUP BY quote_id")}
+        direct={r["document_id"]:r["amount"] for r in c.execute("SELECT document_id,sum(amount_cents) amount FROM v8_receipts WHERE voided_at IS NULL GROUP BY document_id")}
+        for r in rows:
+            qid=r["quote_id"]
+            total=quote_totals.get(qid,r["total_cents"])
+            received=qp.get(qid,total if qid in legacy else 0) if qid else direct.get(r["id"],0)
+            summary={"total_cents":total,"received_cents":received,"remaining_cents":max(0,total-received)}
+            r["finance"]={**summary,"status":v9_ops.payment_status(summary)}
     active=[r for r in rows if not r["archived"] and r["status"]!=DONE]
     t=today().isoformat(); near=(today()+timedelta(days=2)).isoformat(); week=(today()+timedelta(days=7)).isoformat()
     stats={"active":len(active),"in_production":sum(0<r["progress"]<8 for r in active),"urgent":sum(t<=r["delivery_date"]<=near for r in active),"late":sum(r["delivery_date"]<t for r in active),"completed":sum(not r["archived"] and r["status"]==DONE for r in rows)}
@@ -414,6 +435,7 @@ def listing(c,kind,mode,search,status,due,sort,start,end):
         s=norm(search.strip()); num=s.removeprefix("#").removeprefix("orc-")
         if s and not ((num.isdigit() and int(num)==r["number"]) or s in norm(r["customer_name"]+" "+r["product"]+" "+r["customer_company"])): return False
         if status and r["status"]!=status: return False
+        if kind=="order" and payment_status and r["finance"]["status"]!=payment_status: return False
         if due=="progress" and not 0<r["progress"]<8: return False
         if due=="late" and not r["delivery_date"]<t: return False
         if due=="today" and r["delivery_date"]!=t: return False
@@ -427,26 +449,25 @@ def listing(c,kind,mode,search,status,due,sort,start,end):
     return sorted(filtered,key=key),stats
 
 @app.get("/api/documents")
-def list_docs(kind:Literal["order","quote"]="order",mode:str="active",search:str="",status:str="",due:str="",sort:str="due",start:str="",end:str="",page:int=1,u=Depends(auth)):
+def list_docs(kind:Literal["order","quote"]="order",mode:str="active",search:str="",status:str="",due:str="",sort:str="due",start:str="",end:str="",page:int=1,payment_status:Literal["","Pendente","Parcial","Pago"]="",u=Depends(auth)):
     if mode=="archived" and u["role"]!="admin": error("Acesso exclusivo do administrador.",403)
     with db() as c:
-        rows,stats=listing(c,kind,mode,search,status,due,sort,start,end)
+        rows,stats=listing(c,kind,mode,search,status,due,sort,start,end,payment_status)
         p=max(1,page); subset=rows[(p-1)*30:p*30]
-        if kind=="order" and u["role"]=="admin":
-            for r in subset:
-                summary=payment_summary(c,doc(c,r["quote_id"])) if r["quote_id"] else v8_finance.direct_summary(c,r)
-                r["finance"]={k:summary[k] for k in ("status","total_cents","received_cents","remaining_cents")}
-        return {"rows":subset,"total":len(rows),"stats":stats,"page":p}
+        if kind=="order" and u["role"]!="admin":
+            for r in subset: r["finance"]={"status":r["finance"]["status"]}
+        archived_count=c.execute("SELECT count(*) FROM documents WHERE archived=1 AND deleted_at IS NULL").fetchone()[0] if u["role"]=="admin" and mode=="archived" else 0
+        return {"rows":subset,"total":len(rows),"stats":stats,"page":p,"archived_count":archived_count}
 
 @app.get("/api/export")
-def export(kind:Literal["order","quote"]="order",mode:str="active",search:str="",status:str="",due:str="",sort:str="due",start:str="",end:str="",u=Depends(admin)):
-    with db() as c: rows,_=listing(c,kind,mode,search,status,due,sort,start,end)
+def export(kind:Literal["order","quote"]="order",mode:str="active",search:str="",status:str="",due:str="",sort:str="due",start:str="",end:str="",payment_status:Literal["","Pendente","Parcial","Pago"]="",u=Depends(admin)):
+    with db() as c: rows,_=listing(c,kind,mode,search,status,due,sort,start,end,payment_status)
     def safe(x):
         s=str(x or "")
         return "'"+s if s.lstrip().startswith(("=","+","-","@")) else s
     out=io.StringIO(); w=csv.writer(out,delimiter=";")
-    w.writerow(["Número","Cliente","Produto","Quantidade","Prazo","Status","Progresso","Cadastro","Conclusão"])
-    for r in rows: w.writerow([tag(kind,r["number"]),safe(r["customer_name"]),safe(r["product"]),r["total_quantity"],r["delivery_date"],r["status"],f'{r["progress"]}/8',r["created_at"],r["completed_at"] or ""])
+    w.writerow(["Número","Cliente","Produto","Quantidade","Prazo","Status","Pagamento","Cadastro","Conclusão"])
+    for r in rows: w.writerow([tag(kind,r["number"]),safe(r["customer_name"]),safe(r["product"]),r["total_quantity"],r["delivery_date"],r["status"],r.get("finance",{}).get("status",""),r["created_at"],r["completed_at"] or ""])
     return Response("\ufeff"+out.getvalue(),media_type="text/csv; charset=utf-8",headers={"Content-Disposition":"attachment; filename=mp_pedidos.csv"})
 
 def prepare_spreadsheet(file):
@@ -677,3 +698,6 @@ import v7
 v7.install(app)
 import v8_finance
 v8_finance.install(app)
+
+import v9_ops
+v9_ops.install(app)

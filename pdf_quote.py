@@ -66,7 +66,7 @@ def generate(d,cfg):
             ("VALIGN",(0,0),(-1,-1),"TOP"),("LINEBELOW",(0,0),(-1,-1),.5,colors.HexColor("#cbd5e1")),
             ("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
         return t
-    code="ORC-"+str(d["number"]).zfill(4)
+    code=d.get("quote_code") or "ORC-"+str(d["number"]).zfill(4)
     notes=[Paragraph(f"<b>{j}. {escape(title)}</b> {escape(body)}",styles["RedNote"]) for j,(title,body) in enumerate(FOOTNOTES,1)]
     note_heights=[note.wrap(width,page_h)[1] for note in notes]
     footer_height=sum(note_heights)+5*(len(notes)-1)
@@ -155,6 +155,10 @@ def generate(d,cfg):
         rows += [[p("Total recebido"),p(money(payment["received_cents"])),p(payment["status"])],
                  [p("Saldo a receber"),p(money(payment["remaining_cents"])),p("")]]
         final.extend([standard_table(rows,[215,145,width-360]),Spacer(1,8)])
+    direct=d.get("order_payment")
+    if direct:
+        final.extend([p("Condições de pagamento","Heading3"),p(direct.get("terms") or "A combinar","SmallMP"),
+            p("Vencimento: "+datebr(direct.get("due_date")),"SmallMP"),p("Recebido: "+money(direct["received_cents"])+"  |  Saldo: "+money(direct["remaining_cents"]),"SmallMP")])
     if general and height(final+general)>top-final_bottom-30:
         if content:content.append(PageBreak())
         content+=header("Observações e condições comerciais")+general

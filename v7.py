@@ -21,6 +21,6 @@ def dashboard(u=Depends(admin)):
     with db() as c:
         rows=[dict(r) for r in c.execute("SELECT * FROM documents WHERE kind='quote' AND archived=0")]
         ps=[payment_summary(c,r) for r in rows]
-        return {"quotes":len(rows),"total_cents":sum(p["total_cents"] for p in ps),"received_cents":sum(p["received_cents"] for p in ps),"remaining_confirmed_cents":sum(p["remaining_cents"] for p in ps if p["status"]=="Entrada paga"),"pending_quotes":sum(p["status"]=="Aguardando entrada" for p in ps),"orders":c.execute("SELECT COUNT(*) FROM documents WHERE kind='order' AND archived=0 AND completed_at IS NULL").fetchone()[0],"bids":c.execute("SELECT COUNT(*) FROM v7_bids").fetchone()[0],"market":c.execute("SELECT COUNT(*) FROM v7_market_orders WHERE source_status IN (1,3,4,7) AND local_status NOT IN ('Concluído','Não produzir')").fetchone()[0]}
+        return {"quotes":len(rows),"total_cents":sum(p["total_cents"] for p in ps),"received_cents":sum(p["received_cents"] for p in ps),"remaining_confirmed_cents":sum(p["remaining_cents"] for p in ps if p["status"]=="Entrada paga"),"pending_quotes":sum(p["status"]=="Aguardando entrada" for p in ps),"orders":c.execute("SELECT COUNT(*) FROM documents WHERE kind='order' AND archived=0 AND completed_at IS NULL").fetchone()[0],"bids":c.execute("SELECT COUNT(*) FROM v7_bids").fetchone()[0]}
 def install(app):
     app.include_router(router); app.include_router(v7_bids.router); app.include_router(v7_olist.router)
