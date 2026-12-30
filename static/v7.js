@@ -9,29 +9,14 @@ const v7Amount=v=>v===""||v==null?null:Math.round(Number(v)*100);
 const v7Header=(title,desc,actions="")=>`<header class="top"><div><h1>${title}</h1><p>${desc}</p></div><div class="actions">${actions}</div></header>`;
 function v7Modal(title,body){modal.className="v7-modal";modal.innerHTML=`<div class="split"><h2>${esc(title)}</h2><button type="button" id="v7-close">✕</button></div>${body}`;if(!modal.open)modal.showModal();$("#v7-close").onclick=()=>modal.close()}
 async function v7Page(v){const g=generation;try{
- if(v==="dashboard"){const d=await api(V7+"/dashboard");if(g!==generation)return;setContent(v7Header("Painel de gestão","Visão dos registros locais — não substitui a contabilidade do Olist.")+`<div class="v7-metrics">${[["Orçamentos ativos",d.quotes],["Valor em orçamentos",money(d.total_cents)],["Recebido de orçamentos",money(d.received_cents)],["Saldo de entradas pagas",money(d.remaining_confirmed_cents)],["Aguardando entrada",d.pending_quotes],["Pedidos em aberto",d.orders],["Licitações",d.bids],["Vendas ML a conferir/produzir",d.market]].map(([a,b])=>`<div class="panel"><small>${a}</small><strong>${b}</strong></div>`).join("")}</div>`);}
+ if(v==="dashboard") await v8Dashboard();
+ else if(v==="assistant") v8AssistantLanding();
  else if(v==="bids") await v7Bids();
  else if(v==="integrations") await v7Integrations();
  else if(v==="market") await v7Market();
  }catch(e){if(g===generation)setContent(`<div class="error">${esc(e.message)}</div>`)}}
-function v7AI(){const p=$("#ai-panel");if(!p)return;p.innerHTML=`<section class="panel v7-ai"><div><h2>Preencher com IA</h2><small>Cole um pedido do WhatsApp ou envie uma foto, PDF ou planilha. Revise antes de salvar.</small></div><button type="button" class="primary" id="open-ai">Preencher com IA</button></section>`;$("#open-ai").onclick=()=>{capture();v7Extract("commercial",r=>{
- const target=form; for(const k of ["customer_name","customer_company","customer_phone","delivery_date","notes"])if(typeof r[k]==="string"&&r[k].trim())target[k]=r[k].slice(0,k==="notes"?5000:k==="customer_phone"?60:200);
- // A data ausente permanece vazia, para conferência obrigatória.
- target.delivery_date=/^\d{4}-\d{2}-\d{2}$/.test(r.delivery_date)?r.delivery_date:"";
- if(r.items?.length){target.items=r.items.slice(0,100).map(i=>{
- const sizes=[];for(const s of i.sizes||[]){let gr=Object.hasOwn(GRADES,s.grade)?s.grade:"custom";let sz=String(s.size||"").toUpperCase().slice(0,30);if(!sz)continue;if(gr!=="custom"&&!GRADES[gr].includes(sz))gr="custom";const qty=Number.isInteger(s.quantity)&&s.quantity>=0&&s.quantity<=1000000?s.quantity:0;const prev=sizes.find(x=>x.grade===gr&&x.size===sz);if(prev)prev.quantity=Math.min(1000000,prev.quantity+qty);else sizes.push({grade:gr,size:sz,quantity:qty})}
- const a={...blankItem(),grade:"custom",model:String(i.model||"").slice(0,150),fabric:String(i.fabric||"").slice(0,150),color:String(i.color||"").slice(0,100),printing:String(i.printing||"").slice(0,150),finishing:String(i.finishing||"").slice(0,1000),notes:String(i.notes||"").slice(0,4000),unit_cents:Number.isInteger(i.unit_cents)&&i.unit_cents>=0&&i.unit_cents<=100000000?i.unit_cents:0,sizes:sizes.length?sizes:[{grade:"custom",size:"",quantity:0}],images:[]};a.sizes=completeSizes(a);return a})}
- target.dirty=true;drawForm();const warn=document.createElement("div");warn.className="notice";warn.textContent="Revise todos os campos. Valores ausentes aparecem vazios ou zerados. "+(r.warnings||[]).join(" • ");$("#ai-panel").append(warn);
- });}}
-function v7Extract(mode,apply){
- v7Modal(mode==="bid"?"Extrair edital com IA":"Interpretar pedido com IA",`<p class="muted">O conteúdo selecionado será enviado à API da OpenAI. Use apenas dados necessários, com autorização para esse tratamento. A IA pode errar.</p><form id="extract-form"><label>Texto do cliente / edital<textarea name="text" rows="8" maxlength="100000" placeholder="Cole os dados aqui"></textarea></label><label>Arquivo (opcional, até 10 MB)<input type="file" name="file" accept=".pdf,.xlsx,.png,.jpg,.jpeg,.webp,.txt,.csv"></label><div class="actions"><button class="primary" type="submit">Interpretar com IA</button></div></form><div id="extract-result"></div>`);
- const g=generation;
- $("#extract-form").onsubmit=async e=>{e.preventDefault();const f=e.target,fd=new FormData(f);const file=fd.get("file");if(!file?.size)fd.delete("file");fd.set("mode",mode);f.inert=true;$("#extract-result").textContent="Interpretando... aguarde.";try{const r=await api(V7+"/extract",{method:"POST",body:fd});if(g!==generation||!modal.open||!f.isConnected)return;
- const lines=mode==="commercial"?(r.items||[]).map(i=>[i.model,(i.sizes||[]).map(s=>GRADE_LABELS[s.grade]+" "+s.size+": "+(s.quantity??"a conferir")).join(", "),i.unit_cents==null?"Preço a conferir":money(i.unit_cents)]):(r.items||[]).map(i=>[i.code+" · "+i.description,i.source,String(i.quantity??"Quantidade a conferir")]);
- $("#extract-result").innerHTML=`<h3>Resultado sugerido</h3><p>${esc(mode==="commercial"?r.customer_name:r.title)}</p><div class="v7-scroll">${lines.map(l=>`<div class="v7-result"><strong>${esc(l[0])}</strong><p>${esc(l[1])}</p><small>${esc(l[2])}</small></div>`).join("")}</div><p class="notice">${esc((r.warnings||[]).join(" • ")||"Confira o resultado com o material original.")}</p><button id="apply-ai" class="primary" type="button">Aplicar ao formulário (sem salvar)</button>`;
- $("#apply-ai").onclick=()=>{if(mode==="commercial"&&form?.dirty&&!confirm("Substituir os itens do formulário pela sugestão da IA?"))return;modal.close();apply(r)}
- }catch(err){if(f.isConnected)$("#extract-result").textContent=err.message;notify(err.message,true)}finally{f.inert=false}};
-}
+function v7AI(){v8AI();}
+function v7Extract(mode,apply){v8Chat(mode,apply);}
 let bidDraft=null,bidDirty=false;
 function v7NewBid(){return {title:"",agency:"",reference:"",status:bidStatuses[0],authorization:"",tax_bp:600,commission_bp:200,margin_bp:1500,items:[],version:null}}
 function v7NewBidItem(r={}){return {key:uid(),code:String(r.code||"").slice(0,80),description:String(r.description||"").slice(0,7000),unit:String(r.unit||"UN").slice(0,60),quantity:Number.isInteger(r.quantity)&&r.quantity>0?r.quantity:0,reference_cents:Number.isInteger(r.reference_cents)&&r.reference_cents>=0?r.reference_cents:null,source:String(r.source||"").slice(0,300),selected:false,awarded:false,...Object.fromEntries(costs.map(([k])=>[k,0])),costs_reviewed:false,offered_cents:null}}

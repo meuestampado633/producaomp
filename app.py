@@ -1,6 +1,6 @@
 """API e interface do MP Produção."""
 import os, time, uuid, hashlib, secrets, sqlite3, re, unicodedata, io, csv, warnings
-from datetime import date,timedelta
+from datetime import date,timedelta,datetime,time as clocktime,timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Literal, Annotated
@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, StrictInt
 from PIL import Image, ImageOps
-from db import db,init,now,today,STEPS,DONE,UPLOADS,next_number,hash_password,verify_password,validate_user,log,tag
+from db import db,init,now,today,TZ,STEPS,DONE,UPLOADS,next_number,hash_password,verify_password,validate_user,log,tag
 
 BASE=Path(__file__).parent
 COOKIE="mp_session"
@@ -88,6 +88,8 @@ class Document(Model):
     version:int|None=None
     spreadsheet_ids:list[Annotated[str,Field(pattern=r"^[a-f0-9]{32}$")]]=Field(default_factory=list,max_length=30)
     request_id:str=Field(min_length=16,max_length=80)
+    payment_terms:str|None=Field(default=None,max_length=300)
+    payment_due:date|None=None
 class Step(Model): completed:bool
 class Separation(Model): separated:StrictInt=Field(ge=0)
 class Payment(Model):
@@ -95,6 +97,7 @@ class Payment(Model):
     amount_cents:StrictInt=Field(gt=0)
     method:str=Field(min_length=1,max_length=80)
     reference:str=Field(default="",max_length=200)
+    received_date:date|None=None
 class UserIn(Model):
     name:str; email:str; role:Literal["admin","colaborador"]="colaborador"
     active:bool=True; password:str|None=None
@@ -188,6 +191,8 @@ def read_document(c,id,with_history=True):
     d["separated"]=sum(s["separated"] for i in d["items"] for s in i["sizes"])
     d["converted_order"]=None
     d["payment"]=payment_summary(c,d) if d["kind"]=="quote" else payment_summary(c,doc(c,d["quote_id"])) if d["quote_id"] else None
+    if d["kind"]=="order" and not d["quote_id"]:
+        d["order_payment"]=v8_finance.direct_summary(c,d)
     if d["kind"]=="quote":
         r=c.execute("SELECT id,number FROM documents WHERE quote_id=?",(id,)).fetchone()
         if r: d["converted_order"]=dict(r)
@@ -267,6 +272,8 @@ def create_doc(c,x,u,quote_id=None):
     id=c.execute("""INSERT INTO documents(kind,number,customer_name,customer_company,customer_phone,delivery_date,valid_until,notes,status,total_quantity,total_cents,discount_cents,created_by,created_at,updated_at,quote_id,request_id)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(x.kind,number,x.customer_name,x.customer_company,x.customer_phone,str(x.delivery_date),str(x.valid_until) if x.valid_until else None,x.notes,status,q,price,x.discount_cents,u["id"],ts,ts,quote_id,x.request_id)).lastrowid
     write_items(c,id,x.items,u)
+    if u["role"]=="admin" and x.kind=="order" and not quote_id and (x.payment_terms is not None or x.payment_due is not None):
+        v8_finance.set_terms(c,id,x.payment_terms or "",x.payment_due)
     if x.kind=="order":
         c.executemany("INSERT INTO steps(document_id,number,name,updated_at) VALUES(?,?,?,?)",[(id,n,s,ts) for n,s in enumerate(STEPS,1)])
     log(c,id,u["id"],"criação",f"{tag(x.kind,number)} criado.",new={"quantidade":q,"total_centavos":price})
@@ -289,9 +296,13 @@ def edit(id:int,x:Document,u=Depends(auth)):
         if old["kind"]!=x.kind: error("Tipo de registro inválido.")
         if old["version"]!=x.version: error("Outro colaborador alterou este registro. Revise os dados antes de salvar.",409)
         q,price=totals(x)
+        if old["kind"]=="order" and not old["quote_id"] and price<old["order_payment"]["received_cents"]:
+            error("O valor do pedido não pode ser menor que o total já recebido.",409)
         # Em pedidos originados de pagamento, dados comerciais são preservados no orçamento.
         c.execute("""UPDATE documents SET customer_name=?,customer_company=?,customer_phone=?,delivery_date=?,valid_until=?,notes=?,total_quantity=?,total_cents=?,discount_cents=?,version=version+1,updated_at=? WHERE id=?""",(x.customer_name,x.customer_company,x.customer_phone,str(x.delivery_date),str(x.valid_until) if x.valid_until else None,x.notes,q,price,x.discount_cents,now(),id))
         write_items(c,id,x.items,u,True)
+        if u["role"]=="admin" and old["kind"]=="order" and not old["quote_id"] and x.payment_terms is not None:
+            v8_finance.set_terms(c,id,x.payment_terms,x.payment_due)
         link_pending_spreadsheets(c,id,x.spreadsheet_ids,u)
         new=read_document(c,id,False)
         log(c,id,u["id"],"edição","Dados, grade e/ou imagens alterados.",old,new)
@@ -358,21 +369,23 @@ def pay(id:int,x:Payment,u=Depends(admin)):
         if parcel["paid"]:
             # Reenvio da mesma etapa não gera outro recebimento nem pedido.
             return read_document(c,order if order else id)
+        if x.received_date and x.received_date>today(): error("A data do recebimento não pode estar no futuro.",422)
         ts=now()
+        received_at=datetime.combine(x.received_date,clocktime(12),tzinfo=TZ).astimezone(timezone.utc).isoformat(timespec="seconds") if x.received_date and x.received_date!=today() else ts
         c.execute("INSERT INTO quote_payments VALUES(?,?,?,?,?,?,?)",
-            (id,x.stage,x.amount_cents,x.method,x.reference,ts,u["id"]))
+            (id,x.stage,x.amount_cents,x.method,x.reference,received_at,u["id"]))
         received=payment["received_cents"]+x.amount_cents
         status="Pago" if received==d["total_cents"] else "Entrada paga"
         c.execute("UPDATE documents SET status=?,payment_method=?,payment_at=?,payment_reference=?,payment_cents=?,paid_by=?,updated_at=?,version=version+1 WHERE id=?",
-            (status,x.method,ts,x.reference,received,u["id"],ts,id))
+            (status,x.method,received_at,x.reference,received,u["id"],ts,id))
         if order is None and x.stage=="entry":
             order=create_doc(c,copy_doc(d,"order",d["delivery_date"],"entry-"+uuid.uuid4().hex),u,quote_id=id)
             c.execute("""INSERT INTO document_spreadsheets(document_id,spreadsheet_id,attached_at)
                 SELECT ?,spreadsheet_id,? FROM document_spreadsheets WHERE document_id=?""",(order,ts,id))
             log(c,order,u["id"],"conversão",f"Gerado a partir de {tag('quote',d['number'])} após confirmação da entrada.")
-        log(c,id,u["id"],"pagamento",f"{parcel['label']} confirmada. {status}.",new=x.model_dump())
+        log(c,id,u["id"],"pagamento",f"{parcel['label']} confirmada. {status}.",new=x.model_dump(mode="json"))
         if order:
-            log(c,order,u["id"],"pagamento",f"{parcel['label']} confirmada no orçamento {tag('quote',d['number'])}.",new=x.model_dump())
+            log(c,order,u["id"],"pagamento",f"{parcel['label']} confirmada no orçamento {tag('quote',d['number'])}.",new=x.model_dump(mode="json"))
             c.execute("UPDATE documents SET updated_at=?,version=version+1 WHERE id=?",(ts,order))
         return read_document(c,order if order else id)
 
@@ -418,7 +431,12 @@ def list_docs(kind:Literal["order","quote"]="order",mode:str="active",search:str
     if mode=="archived" and u["role"]!="admin": error("Acesso exclusivo do administrador.",403)
     with db() as c:
         rows,stats=listing(c,kind,mode,search,status,due,sort,start,end)
-        p=max(1,page); return {"rows":rows[(p-1)*30:p*30],"total":len(rows),"stats":stats,"page":p}
+        p=max(1,page); subset=rows[(p-1)*30:p*30]
+        if kind=="order" and u["role"]=="admin":
+            for r in subset:
+                summary=payment_summary(c,doc(c,r["quote_id"])) if r["quote_id"] else v8_finance.direct_summary(c,r)
+                r["finance"]={k:summary[k] for k in ("status","total_cents","received_cents","remaining_cents")}
+        return {"rows":subset,"total":len(rows),"stats":stats,"page":p}
 
 @app.get("/api/export")
 def export(kind:Literal["order","quote"]="order",mode:str="active",search:str="",status:str="",due:str="",sort:str="due",start:str="",end:str="",u=Depends(admin)):
@@ -657,3 +675,5 @@ def by_number(number:int,u=Depends(auth)):
 # V7: somente tabelas novas, mantendo as rotas e o arquivo SQLite existentes.
 import v7
 v7.install(app)
+import v8_finance
+v8_finance.install(app)

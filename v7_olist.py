@@ -149,7 +149,7 @@ def normalize_order(o,channel_id):
     e=o.get("ecommerce") or {}; tr=o.get("transportador") or {}
     shipping=" ".join(clean((tr.get(k) or {}).get("nome")) for k in ("formaEnvio","formaFrete"))
     full=any(word in shipping.casefold() for word in ("full","fulfillment"))
-    return {"number":clean(o.get("numeroPedido")),"external":clean(e.get("numeroPedidoEcommerce") or e.get("numeroPedidoCanalVenda")),"deadline":clean(o.get("dataLimiteDespacho"),40),"date":clean(o.get("data"),40),"shipping":shipping,"full":full,"items":items}
+    return {"number":clean(o.get("numeroPedido")),"external":clean(e.get("numeroPedidoEcommerce") or e.get("numeroPedidoCanalVenda")),"deadline":clean(o.get("dataLimiteDespacho"),40),"date":clean(o.get("data"),40),"total_cents":cents(o.get("valorTotalPedido")),"shipping":shipping,"full":full,"items":items}
 class Sync(Base):
     days:int=Field(default=14,ge=1,le=90)
     offset:int=Field(default=0,ge=0,le=100000)

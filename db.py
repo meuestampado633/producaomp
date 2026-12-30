@@ -109,6 +109,8 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 INSERT OR IGNORE INTO counters VALUES ('order',0),('quote',0);
 INSERT OR IGNORE INTO settings VALUES ('company','Estamparia MP'),('phone',''),('email',''),('address',''),('quote_terms','Orçamento sujeito à confirmação de disponibilidade e prazo.');
 """)
+        from v8_finance import init as finance_init
+        finance_init(c)
         # Migração idempotente: preserva IDs, quantidades, separações e demais registros.
         c.execute("BEGIN IMMEDIATE")
         try:

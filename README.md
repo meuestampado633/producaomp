@@ -1,3 +1,9 @@
+# MP Gestão Inteligente V8 — Financeiro e Assistente MP
+
+**Para atualizar o sistema já ativo no Railway, leia primeiro ATUALIZACAO_V8.md.** Não faça uma instalação inicial, nem crie outro volume ou banco.
+
+---
+
 # Atualização V7 — MP Gestão Inteligente
 
 **Leia ATUALIZACAO_V7.md antes de publicar.** A atualização mantém o banco V6 e acrescenta IA, licitações, Mercado Livre e NF-e opcional por Olist. Não repita a instalação inicial de produção.
